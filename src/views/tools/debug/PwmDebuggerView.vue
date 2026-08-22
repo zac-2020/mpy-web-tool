@@ -1,24 +1,23 @@
 <script setup>
 import { ref } from "vue"
+import { notifyError, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
 const pin = ref(2)
 const frequency = ref(1000)
 const duty = ref(0)
 const busy = ref(false)
-const message = ref("")
 
 // 创建 PWM 输出并应用频率和占空比。
 async function apply() {
   busy.value = true
-  message.value = ""
   try {
     await props.session.executeRaw(`from machine import Pin, PWM
 pwm = PWM(Pin(${pin.value}), freq=${frequency.value}, duty_u16=${duty.value})
 print("PWM_OK")`)
-    message.value = `GPIO ${pin.value} 已输出 PWM`
+    notifySuccess(`GPIO ${pin.value} 已输出 PWM`, "PWM 调试")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "PWM 设置失败")
   } finally {
     busy.value = false
   }
@@ -29,9 +28,9 @@ async function stop() {
   busy.value = true
   try {
     await props.session.softReset()
-    message.value = "已软复位设备并停止调试 PWM"
+    notifySuccess("已软复位设备并停止调试 PWM", "PWM 调试")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "停止 PWM 失败")
   } finally {
     busy.value = false
   }
@@ -47,6 +46,5 @@ async function stop() {
       <el-form-item label="占空比"><el-slider v-model="duty" :min="0" :max="65535" show-input /></el-form-item>
       <el-form-item><el-space><el-button type="primary" :disabled="!connected" :loading="busy" @click="apply">应用 PWM</el-button><el-button :disabled="!connected" @click="stop">停止并软复位</el-button></el-space></el-form-item>
     </el-form>
-    <el-alert v-if="message" :title="message" type="info" show-icon :closable="false" />
   </el-space></el-scrollbar>
 </template>

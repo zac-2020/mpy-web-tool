@@ -1,16 +1,15 @@
 <script setup>
 import { ref } from "vue"
-import { parseToolResult, resultStatement } from "../services/raw_tool.js"
+import { parseToolResult, resultStatement } from "../../../services/raw_tool.js"
+import { notifyError, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
 const info = ref(null)
 const busy = ref(false)
-const message = ref("")
 
 // 读取设备、运行时、内存和文件系统信息。
 async function readInfo() {
   busy.value = true
-  message.value = ""
   try {
     const output = await props.session.executeRaw(`import sys, os, gc, machine, json
 gc.collect()
@@ -19,8 +18,9 @@ v = os.statvfs("/")
 data = {"system": u.sysname, "node": u.nodename, "release": u.release, "version": u.version, "machine": u.machine, "implementation": sys.implementation.name, "mpy_version": list(sys.implementation.version), "frequency": machine.freq(), "mem_free": gc.mem_free(), "mem_alloc": gc.mem_alloc(), "disk_total": v[0] * v[2], "disk_free": v[0] * v[3]}
 ${resultStatement("data")}`)
     info.value = parseToolResult(output)
+    notifySuccess("设备信息读取完成", "设备信息")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "设备信息读取失败")
   } finally {
     busy.value = false
   }
@@ -41,6 +41,5 @@ ${resultStatement("data")}`)
       <el-descriptions-item label="文件系统可用">{{ info.disk_free }} B</el-descriptions-item>
       <el-descriptions-item label="固件版本" :span="2">{{ info.version }}</el-descriptions-item>
     </el-descriptions>
-    <el-alert v-if="message" :title="message" type="error" show-icon :closable="false" />
   </el-space></el-scrollbar>
 </template>

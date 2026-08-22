@@ -42,6 +42,17 @@ class RawReplTransport extends FakeTransport {
   }
 }
 
+class ProjectStartupTransport extends FakeTransport {
+  async write(data) {
+    await super.write(data)
+    const bytes = typeof data === "string" ? encoder.encode(data) : data
+    if (bytes.length === 1 && bytes[0] === 4) {
+      queueMicrotask(() => this.onData(encoder.encode("MPY: soft reboot\r\nproject: ch9329_")))
+      queueMicrotask(() => this.onData(encoder.encode("keyboard\r\nready\r\n")))
+    }
+  }
+}
+
 test("配置协议按 id 解析 @cfg 响应", async () => {
   const session = new DeviceSession()
   const transport = new FakeTransport()
@@ -83,6 +94,27 @@ test("Raw REPL 使用官方控制序列并解析标准输出", async () => {
   assert.deepEqual([...transport.writes[0]], [13, 3])
   assert.deepEqual([...transport.writes[1]], [13, 1])
   assert.deepEqual([...transport.writes.at(-1)], [2])
+})
+
+test("项目检测通过软复位启动日志识别跨数据块标识", async () => {
+  const session = new DeviceSession()
+  const transport = new ProjectStartupTransport()
+  await session.connect(transport)
+
+  const output = await session.detectProjectFromStartup("ch9329_keyboard", 100)
+
+  assert.match(output, /ch9329_keyboard/)
+  assert.deepEqual([...transport.writes[0]], [13, 3])
+  assert.deepEqual([...transport.writes[1]], [4])
+})
+
+test("项目检测在启动日志没有目标标识时明确失败", async () => {
+  const session = new DeviceSession()
+  await session.connect(new FakeTransport())
+  await assert.rejects(
+    session.detectProjectFromStartup("ch9329_keyboard", 120),
+    /启动日志中未识别到项目标识 ch9329_keyboard/,
+  )
 })
 
 test("WebREPL 使用密码握手并以文本帧发送终端控制字符", async () => {
@@ -171,6 +203,21 @@ test("文件上传使用临时文件和较大的分块", async () => {
 test("文件读取拒绝无效十六进制响应", async () => {
   const session = { async executeRaw() { return "__MPY_HEX__0xz1" } }
   await assert.rejects(new FileService(session).readBytes("/bad.bin"), /无效的文件数据/)
+})
+
+test("一键清空设备文件时保留根目录 boot.py", async () => {
+  const session = {
+    async executeRaw(code, options) {
+      assert.ok(code.includes("q=='/boot.py'"))
+      assert.ok(code.includes("os.remove(q)"))
+      assert.ok(code.includes("reversed(dirs)"))
+      assert.equal(options.label, "清空设备文件")
+      return '__MPY_CLEAR__{"removed":["/main.py","/lib/a.py","/lib/"],"failed":[]}'
+    },
+  }
+  const result = await new FileService(session).clearDeviceFiles()
+  assert.equal(result.removed.length, 3)
+  assert.deepEqual(result.failed, [])
 })
 
 test("WebREPL 拒绝非 WebSocket 地址", async () => {

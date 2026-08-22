@@ -1,15 +1,18 @@
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElMessageBox } from "element-plus"
+import { notifyError, notifyInfo, notifySuccess } from "../../../services/notification.js"
 
-const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
-const device = ref(null)
-const capabilities = ref(null)
-const profiles = ref([])
-const profile = ref(null)
+const props = defineProps({
+  session: { type: Object, required: true },
+  connected: Boolean,
+  initialData: { type: Object, default: null },
+})
+const device = ref(props.initialData?.device || null)
+const capabilities = ref(props.initialData?.capabilities || null)
+const profiles = ref(props.initialData?.profiles || [])
+const profile = ref(props.initialData?.profile || null)
 const selectedInputId = ref("button_1")
 const busy = ref(false)
-const message = ref("")
 
 const inputNames = {
   button_1: "第一排左键",
@@ -38,29 +41,14 @@ watch(() => props.connected, (connected) => {
 
 async function run(task, success = "操作完成") {
   busy.value = true
-  message.value = ""
   try {
     await task()
-    if (success) message.value = success
+    if (success) notifySuccess(success, "CH9329 项目工具")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "CH9329 操作失败")
   } finally {
     busy.value = false
   }
-}
-
-async function detect() {
-  await run(async () => {
-    const [deviceData, capabilityData, profileData] = await Promise.all([
-      props.session.requestConfig("get_device_info"),
-      props.session.requestConfig("get_capabilities"),
-      props.session.requestConfig("list_profiles"),
-    ])
-    device.value = deviceData
-    capabilities.value = capabilityData
-    profiles.value = profileData.profiles
-    await loadProfile(deviceData.active_profile)
-  }, "已识别 CH9329 多媒体键盘")
 }
 
 async function loadProfile(profileId) {
@@ -92,9 +80,8 @@ function macroText(binding) {
 function setMacro(binding, value) {
   try {
     binding.action.steps = JSON.parse(value)
-    message.value = ""
   } catch (_error) {
-    message.value = "宏步骤 JSON 格式不正确"
+    notifyError("宏步骤 JSON 格式不正确", "配置校验失败")
   }
 }
 
@@ -103,13 +90,13 @@ function duplicateProfile() {
   profile.value.id = ""
   profile.value.readonly = false
   profile.value.name = `${profile.value.name} 副本`
-  message.value = "已创建本地副本，修改后点击保存"
+  notifyInfo("已创建本地副本，修改后点击保存", "CH9329 项目工具")
 }
 
 function saveProfile() {
   run(async () => {
     const data = await props.session.requestConfig("save_profile", { profile: profile.value }, 8000)
-    message.value = `已保存 ${data.profile_id}，设备正在重启，请重新连接`
+    notifySuccess(`已保存 ${data.profile_id}，设备正在重启，请重新连接`, "CH9329 项目工具")
   }, null)
 }
 
@@ -121,11 +108,6 @@ function activateProfile(profileId) {
 
 async function deleteProfile() {
   if (!profile.value || profile.value.readonly) return
-  try {
-    await ElMessageBox.confirm(`确认删除 ${profile.value.name}？`, "删除自定义预设", { type: "warning" })
-  } catch (_error) {
-    return
-  }
   run(async () => {
     await props.session.requestConfig("delete_profile", { profile_id: profile.value.id })
     profile.value = null
@@ -147,9 +129,8 @@ function actionSummary(action) {
 
 <template>
   <section class="workspace keyboard-workspace">
-    <el-empty v-if="!device" description="连接键盘后读取设备中的 BTree 配置" :image-size="120">
+    <el-empty v-if="!device" description="设备连接已断开，请返回后重新进入项目工具" :image-size="120">
       <template #image><div class="keyboard-empty-icon">⌨</div></template>
-      <el-button type="primary" :disabled="!connected" :loading="busy" @click="detect">检测 CH9329 键盘</el-button>
     </el-empty>
 
     <template v-else>
@@ -162,60 +143,81 @@ function actionSummary(action) {
         </el-descriptions>
       </el-card>
 
-      <div class="keyboard-layout">
+      <el-row :gutter="12" class="keyboard-layout">
+        <el-col :xs="24" :lg="5" class="profile-column">
         <el-card class="profile-list" shadow="never">
           <template #header><div class="card-title"><strong>设备预设</strong><el-tag size="small" type="info">{{ profiles.length }}</el-tag></div></template>
-          <div class="profile-options">
+          <el-space direction="vertical" alignment="stretch" fill class="profile-options">
             <el-button
               v-for="item in profiles"
               :key="item.id"
               :type="profile?.id === item.id ? 'primary' : ''"
               :plain="profile?.id !== item.id"
-              @click="loadProfile(item.id)"
+              @click="run(() => loadProfile(item.id), '预设已加载')"
             >
               <span>{{ item.name }}</span>
               <small>{{ item.readonly ? '内置' : '自定义' }}{{ item.active ? ' · 当前' : '' }}</small>
             </el-button>
-          </div>
+          </el-space>
           <el-divider />
           <el-button class="full-button" :disabled="!profile" @click="duplicateProfile">复制为自定义预设</el-button>
-          <el-button class="full-button" type="danger" plain :disabled="!profile || profile.readonly" @click="deleteProfile">删除当前预设</el-button>
+          <el-popconfirm
+            :title="`确认删除自定义预设“${profile?.name || ''}”？删除后无法恢复。`"
+            confirm-button-text="确认删除"
+            confirm-button-type="danger"
+            cancel-button-text="取消"
+            width="280"
+            @confirm="deleteProfile"
+          >
+            <template #reference>
+              <el-button class="full-button" type="danger" plain :disabled="busy || !profile || profile.readonly">删除当前预设</el-button>
+            </template>
+          </el-popconfirm>
         </el-card>
+        </el-col>
 
-        <main v-if="profile" class="profile-editor">
+        <el-col v-if="profile" :xs="24" :lg="19" class="profile-editor-column">
+        <main class="profile-editor">
           <el-card class="profile-heading" shadow="never">
-            <el-form inline label-position="top">
-              <el-form-item label="预设名称"><el-input v-model="profile.name" :disabled="profile.readonly" maxlength="32" /></el-form-item>
-              <el-form-item label="全局亮度"><el-slider v-model="profile.brightness" :disabled="profile.readonly" show-input :show-input-controls="false" /></el-form-item>
-              <el-form-item class="profile-actions">
+            <el-form label-position="top">
+              <el-row :gutter="14" align="bottom" class="profile-form-row">
+              <el-col :xs="24" :sm="8" :lg="6"><el-form-item label="预设名称"><el-input v-model="profile.name" :disabled="profile.readonly" maxlength="32" /></el-form-item></el-col>
+              <el-col :xs="24" :sm="16" :lg="11"><el-form-item label="全局亮度"><el-slider v-model="profile.brightness" :disabled="profile.readonly" show-input :show-input-controls="false" /></el-form-item></el-col>
+              <el-col :xs="24" :lg="7"><el-form-item class="profile-actions">
                 <el-button v-if="!profile.readonly" type="primary" :loading="busy" @click="saveProfile">保存到设备</el-button>
                 <el-button v-if="profile.id" :disabled="busy || profile.id === device.active_profile" @click="activateProfile(profile.id)">设为当前预设</el-button>
-              </el-form-item>
+              </el-form-item></el-col>
+              </el-row>
             </el-form>
           </el-card>
 
-          <div class="visual-editor">
+          <el-row :gutter="12" class="visual-editor">
+            <el-col :xs="24" :lg="16" class="visual-editor-column">
             <el-card class="keyboard-preview" shadow="never">
               <template #header><div class="card-title"><strong>键盘布局</strong><span>点击按键进行配置</span></div></template>
-              <div class="keyboard-board">
+              <el-row :gutter="12" class="keyboard-board">
+                <el-col v-for="inputId in buttonInputs" :key="inputId" :span="8">
                 <button
-                  v-for="inputId in buttonInputs"
-                  :key="inputId"
                   :class="['hardware-key', { selected: selectedInputId === inputId }]"
                   :style="{ '--led-color': colorText(profile.bindings[inputId].led) }"
                   @click="selectedInputId = inputId"
                 >
                   <i></i><strong>{{ inputNames[inputId] }}</strong><small>{{ actionSummary(profile.bindings[inputId].action) }}</small>
                 </button>
-              </div>
-              <div class="encoder-board">
-                <button v-for="inputId in ['encoder_ccw', 'encoder_press', 'encoder_cw']" :key="inputId" :class="['encoder-action', { selected: selectedInputId === inputId }]" @click="selectedInputId = inputId">
+                </el-col>
+              </el-row>
+              <el-row :gutter="10" justify="center" class="encoder-board">
+                <el-col v-for="inputId in ['encoder_ccw', 'encoder_press', 'encoder_cw']" :key="inputId" :span="7">
+                <button :class="['encoder-action', { selected: selectedInputId === inputId }]" @click="selectedInputId = inputId">
                   <span>{{ inputId === 'encoder_ccw' ? '↶' : inputId === 'encoder_cw' ? '↷' : '●' }}</span>
                   <small>{{ inputNames[inputId] }}</small>
                 </button>
-              </div>
+                </el-col>
+              </el-row>
             </el-card>
+            </el-col>
 
+            <el-col :xs="24" :lg="8" class="visual-editor-column">
             <el-card v-if="selectedBinding" class="binding-editor" shadow="never">
               <template #header><div class="card-title"><strong>{{ inputNames[selectedInputId] }}</strong><el-tag>{{ actionSummary(selectedBinding.action) }}</el-tag></div></template>
               <el-form label-position="top">
@@ -250,10 +252,11 @@ function actionSummary(action) {
                 <el-button class="full-button" @click="testAction(selectedBinding)">测试当前动作</el-button>
               </el-form>
             </el-card>
-          </div>
+            </el-col>
+          </el-row>
         </main>
-      </div>
+        </el-col>
+      </el-row>
     </template>
-    <el-alert v-if="message" class="panel-alert" :title="message" type="info" show-icon :closable="false" />
   </section>
 </template>

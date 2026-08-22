@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue"
-import { parseToolResult, resultStatement } from "../services/raw_tool.js"
+import { parseToolResult, resultStatement } from "../../../services/raw_tool.js"
+import { notifyError, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
 const bus = ref(0)
@@ -9,12 +10,10 @@ const sda = ref(8)
 const frequency = ref(100000)
 const addresses = ref([])
 const busy = ref(false)
-const message = ref("")
 
 // 使用指定引脚初始化 I²C 并扫描从机地址。
 async function scan() {
   busy.value = true
-  message.value = ""
   try {
     const output = await props.session.executeRaw(`from machine import Pin, I2C
 import json
@@ -22,9 +21,9 @@ i2c = I2C(${bus.value}, scl=Pin(${scl.value}), sda=Pin(${sda.value}), freq=${fre
 data = i2c.scan()
 ${resultStatement("data")}`)
     addresses.value = parseToolResult(output)
-    message.value = `扫描完成，发现 ${addresses.value.length} 个设备`
+    notifySuccess(`扫描完成，发现 ${addresses.value.length} 个设备`, "I²C 扫描")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "I²C 扫描失败")
   } finally {
     busy.value = false
   }
@@ -43,6 +42,5 @@ ${resultStatement("data")}`)
     </el-form>
     <el-empty v-if="!addresses.length" description="暂无 I²C 设备" />
     <el-space v-else wrap><el-tag v-for="address in addresses" :key="address" size="large">0x{{ address.toString(16).padStart(2, '0').toUpperCase() }}</el-tag></el-space>
-    <el-alert v-if="message" :title="message" type="info" show-icon :closable="false" />
   </el-space></el-scrollbar>
 </template>

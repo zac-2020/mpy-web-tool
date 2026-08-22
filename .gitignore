@@ -12,6 +12,7 @@ coverage/
 docker/.env
 
 # Logs and temporary files
+tmp/
 *.log
 *.tgz
 *.tmp

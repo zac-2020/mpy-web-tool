@@ -14,6 +14,25 @@ function sortNodes(nodes) {
   }
   return nodes
 }
+async function collectFiles(directoryHandle, prefix, result) {
+  for await (const handle of directoryHandle.values()) {
+    const path = `${prefix}/${handle.name}`
+    if (handle.kind === "directory") {
+      await collectFiles(handle, path, result)
+      continue
+    }
+    if (handle.kind !== "file") continue
+    const file = await handle.getFile()
+    result.push({ file, name: file.name, size: file.size, relativePath: path })
+  }
+}
+
+// 读取 File System Access API 返回的目录句柄，同时保留项目根目录和相对路径。
+export async function readDirectoryFiles(directoryHandle) {
+  const files = []
+  await collectFiles(directoryHandle, directoryHandle.name, files)
+  return files
+}
 
 // 将浏览器目录选择器返回的扁平 FileList 转换为可展示的项目目录树。
 export function buildLocalProject(files) {
@@ -39,7 +58,7 @@ export function buildLocalProject(files) {
           path: currentPath,
           type: "file",
           size: Number(file.size) || 0,
-          file,
+          file: file.file || file,
         })
         fileCount += 1
         totalSize += Number(file.size) || 0

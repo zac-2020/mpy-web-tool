@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { buildLocalProject } from "../src/services/project_files.js"
+import { readDirectoryFiles } from "../src/services/project_files.js"
 
 function localFile(path, size) {
   return { name: path.split("/").at(-1), webkitRelativePath: path, size }
@@ -29,4 +30,23 @@ test("本地项目树拒绝包含上级目录的异常相对路径", () => {
 
   assert.equal(project.fileCount, 1)
   assert.equal(project.totalSize, 5)
+})
+
+test("原生目录句柄递归读取文件并保留相对路径", async () => {
+  const mainFile = { name: "main.py", size: 12 }
+  const libFile = { name: "sensor.py", size: 8 }
+  const fileHandle = (file) => ({ kind: "file", name: file.name, async getFile() { return file } })
+  const directoryHandle = (name, children) => ({
+    kind: "directory",
+    name,
+    async *values() { yield* children },
+  })
+  const root = directoryHandle("demo", [
+    fileHandle(mainFile),
+    directoryHandle("lib", [fileHandle(libFile)]),
+  ])
+
+  const files = await readDirectoryFiles(root)
+  assert.deepEqual(files.map((item) => item.relativePath), ["demo/main.py", "demo/lib/sensor.py"])
+  assert.equal(files[1].file, libFile)
 })

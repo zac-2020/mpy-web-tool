@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue"
-import { parseToolResult, resultStatement } from "../services/raw_tool.js"
+import { parseToolResult, resultStatement } from "../../../services/raw_tool.js"
+import { notifyError, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
 const pin = ref(2)
@@ -9,12 +10,10 @@ const pull = ref("none")
 const value = ref(0)
 const result = ref(null)
 const busy = ref(false)
-const message = ref("")
 
 // 按当前参数读取输入或设置输出电平。
 async function apply() {
   busy.value = true
-  message.value = ""
   try {
     const modeCode = mode.value === "out" ? "Pin.OUT" : "Pin.IN"
     const pullCode = pull.value === "up" ? ", pull=Pin.PULL_UP" : pull.value === "down" ? ", pull=Pin.PULL_DOWN" : ""
@@ -26,8 +25,9 @@ ${action}
 data = {"pin": ${pin.value}, "value": p.value()}
 ${resultStatement("data")}`)
     result.value = parseToolResult(output)
+    notifySuccess(`GPIO ${result.value.pin} 已${mode.value === "in" ? "读取" : "设置"}`, "GPIO 调试")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "GPIO 操作失败")
   } finally {
     busy.value = false
   }
@@ -45,6 +45,5 @@ ${resultStatement("data")}`)
       <el-form-item><el-button type="primary" :disabled="!connected" :loading="busy" @click="apply">{{ mode === 'in' ? '读取电平' : '设置电平' }}</el-button></el-form-item>
     </el-form>
     <el-result v-if="result" icon="success" :title="`GPIO ${result.pin}：${result.value ? '高电平' : '低电平'}`" />
-    <el-alert v-if="message" :title="message" type="error" show-icon :closable="false" />
   </el-space></el-scrollbar>
 </template>

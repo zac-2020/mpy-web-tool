@@ -316,4 +316,35 @@ export class DeviceSession {
     await delay(80)
     await this.write(new Uint8Array([4]))
   }
+
+  detectProjectFromStartup(projectName, timeoutMs = 8000) {
+    if (typeof projectName !== "string" || !projectName.trim()) {
+      return Promise.reject(new Error("项目标识不能为空"))
+    }
+    return this.runExclusive(async () => {
+      const marker = projectName.trim()
+      this.emitActivity({ type: "command", label: "项目检测", content: `# 软复位并等待启动日志：${marker}` })
+      try {
+        await this.writeDirect(new Uint8Array([13, 3]))
+        await delay(80)
+        const startupResult = this.collectUntil(
+          (bytes) => decode(bytes).includes(marker),
+          timeoutMs,
+          256 * 1024,
+        ).then((output) => ({ output }), (error) => ({ error }))
+        await this.writeDirect(new Uint8Array([4]))
+        const result = await startupResult
+        if (result.error) throw result.error
+        const output = decode(result.output)
+        this.emitActivity({ type: "success", label: "项目检测", message: `已识别 ${marker}` })
+        return output
+      } catch (error) {
+        const detectedError = error.message === "等待设备响应超时"
+          ? new Error(`启动日志中未识别到项目标识 ${marker}`)
+          : error
+        this.emitActivity({ type: "error", label: "项目检测", message: detectedError.message })
+        throw detectedError
+      }
+    })
+  }
 }

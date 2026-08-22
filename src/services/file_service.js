@@ -130,4 +130,47 @@ export class FileService {
       { label: `删除${isDirectory ? "目录" : "文件"} ${path}` },
     )
   }
+
+  async clearDeviceFiles() {
+    const code = [
+      "import os,ujson",
+      "stack=['/']",
+      "dirs=[]",
+      "removed=[]",
+      "failed=[]",
+      "while stack:",
+      " p=stack.pop()",
+      " for e in os.ilistdir(p):",
+      "  q=p.rstrip('/')+'/'+e[0]",
+      "  if q=='/boot.py':",
+      "   continue",
+      "  if e[1]&0x4000:",
+      "   stack.append(q)",
+      "   dirs.append(q)",
+      "  else:",
+      "   try:",
+      "    os.remove(q)",
+      "    removed.append(q)",
+      "   except OSError as ex:",
+      "    failed.append([q,str(ex)])",
+      "for q in reversed(dirs):",
+      " try:",
+      "  os.rmdir(q)",
+      "  removed.append(q+'/')",
+      " except OSError as ex:",
+      "  failed.append([q,str(ex)])",
+      "print('__MPY_CLEAR__'+ujson.dumps({'removed':removed,'failed':failed}))",
+    ].join("\n")
+    const output = await this.session.executeRaw(code, {
+      label: "清空设备文件",
+      displayCode: "# 递归清空设备文件，保留 /boot.py",
+    })
+    const result = JSON.parse(extractMarker(output, "__MPY_CLEAR__"))
+    if (result.failed.length) {
+      const error = new Error(`已删除 ${result.removed.length} 项，另有 ${result.failed.length} 项删除失败：${result.failed[0][0]}`)
+      error.result = result
+      throw error
+    }
+    return result
+  }
 }

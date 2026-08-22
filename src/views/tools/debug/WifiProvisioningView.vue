@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue"
+import { notifyError, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
 
@@ -8,7 +9,6 @@ const password = ref("")
 const networks = ref([])
 const result = ref(null)
 const busy = ref(false)
-const message = ref("")
 
 const connectedToWifi = computed(() => result.value?.connected === true)
 
@@ -23,7 +23,6 @@ function parseResult(output) {
 // 扫描设备附近的无线网络，并按信号强度排序。
 async function scan() {
   busy.value = true
-  message.value = ""
   try {
     const output = await props.session.executeRaw(`import network, json
 wlan = network.WLAN(network.STA_IF)
@@ -34,9 +33,9 @@ for item in wlan.scan():
 items.sort(key=lambda item: item["rssi"], reverse=True)
 print("__MPY_WIFI__" + json.dumps(items))`)
     networks.value = parseResult(output)
-    message.value = `扫描完成，共发现 ${networks.value.length} 个网络`
+    notifySuccess(`扫描完成，共发现 ${networks.value.length} 个网络`, "Wi-Fi 扫描")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "Wi-Fi 扫描失败")
   } finally {
     busy.value = false
   }
@@ -46,7 +45,6 @@ print("__MPY_WIFI__" + json.dumps(items))`)
 async function connectWifi() {
   if (!ssid.value) return
   busy.value = true
-  message.value = ""
   result.value = null
   try {
     const output = await props.session.executeRaw(`import network, time, json
@@ -61,9 +59,10 @@ for _ in range(40):
     time.sleep_ms(250)
 print("__MPY_WIFI__" + json.dumps({"connected": wlan.isconnected(), "status": wlan.status(), "ifconfig": wlan.ifconfig() if wlan.isconnected() else None}))`)
     result.value = parseResult(output)
-    message.value = connectedToWifi.value ? "设备已连接 Wi-Fi" : `连接失败，状态码：${result.value.status}`
+    if (connectedToWifi.value) notifySuccess("设备已连接 Wi-Fi", "Wi-Fi 配网")
+    else notifyError(`连接失败，状态码：${result.value.status}`, "Wi-Fi 配网")
   } catch (error) {
-    message.value = error.message
+    notifyError(error, "Wi-Fi 配网失败")
   } finally {
     busy.value = false
   }
@@ -127,7 +126,6 @@ print("__MPY_WIFI__" + json.dumps({"connected": wlan.isconnected(), "status": wl
             </template>
           </el-result>
 
-          <el-alert v-if="message" :title="message" type="info" show-icon :closable="false" />
         </el-space>
       </el-col>
     </el-row>

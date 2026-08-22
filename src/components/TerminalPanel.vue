@@ -8,6 +8,11 @@ const container = ref(null)
 let terminal
 let fitAddon
 let resizeObserver
+let copyTarget
+
+function clearCopiedSelection() {
+  terminal?.clearSelection()
+}
 
 onMounted(() => {
   terminal = new Terminal({
@@ -26,6 +31,18 @@ onMounted(() => {
   fitAddon = new FitAddon()
   terminal.loadAddon(fitAddon)
   terminal.open(container.value)
+  copyTarget = container.value
+  copyTarget.addEventListener("copy", clearCopiedSelection)
+  terminal.attachCustomKeyEventHandler((event) => {
+    if (event.type !== "keydown" || event.code !== "KeyC") return true
+
+    // macOS 使用 Command+C 复制；Windows/Linux 有选区时 Ctrl+C 复制，
+    // 无选区时仍交给 xterm 发送 \x03，以中断设备当前程序。
+    if (event.metaKey) return false
+    if (!event.ctrlKey) return true
+    if (event.shiftKey || terminal.hasSelection()) return false
+    return true
+  })
   terminal.onData((data) => emit("input", data))
   resizeObserver = new ResizeObserver(() => fitAddon.fit())
   resizeObserver.observe(container.value)
@@ -34,6 +51,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  copyTarget?.removeEventListener("copy", clearCopiedSelection)
   resizeObserver?.disconnect()
   terminal?.dispose()
 })
@@ -46,6 +64,11 @@ defineExpose({
     terminal?.clear()
   },
   focus() {
+    terminal?.focus()
+  },
+  scrollToBottom() {
+    fitAddon?.fit()
+    terminal?.scrollToBottom()
     terminal?.focus()
   },
   writeNotice(activity) {

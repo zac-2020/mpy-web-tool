@@ -1,18 +1,16 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
-import FilePanel from "./components/FilePanel.vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { RouterLink, RouterView, useRoute } from "vue-router"
 import TerminalPanel from "./components/TerminalPanel.vue"
-import ToolLibraryPanel from "./components/ToolLibraryPanel.vue"
 import { releaseNotes } from "./release_notes.js"
 import { DeviceSession } from "./services/device_session.js"
 import { FileService } from "./services/file_service.js"
+import { notifyError, notifySuccess } from "./services/notification.js"
 import { WebSerialTransport } from "./transports/web_serial.js"
 import { WebReplTransport } from "./transports/webrepl.js"
 
-const FirmwareFlasherPanel = defineAsyncComponent(() => import("./components/FirmwareFlasherPanel.vue"))
-const ProjectPanel = defineAsyncComponent(() => import("./components/ProjectPanel.vue"))
-
 const session = new DeviceSession()
+const route = useRoute()
 const terminal = ref(null)
 const connected = ref(false)
 const connecting = ref(false)
@@ -20,8 +18,6 @@ const transportType = ref("serial")
 const baudRate = ref(115200)
 const webreplAddress = ref("192.168.4.1")
 const webreplPassword = ref("")
-const activeTab = ref("files")
-const status = ref("未连接")
 const terminalExpanded = ref(true)
 const showRunner = ref(false)
 const runnerMode = ref("snippet")
@@ -35,15 +31,31 @@ const appVersion = __APP_VERSION__
 
 const transportLabel = computed(() => transportType.value === "serial" ? "USB 串口" : "WebREPL")
 const workspaces = [
-  { id: "files", label: "设备文件" },
-  { id: "project", label: "项目管理" },
-  { id: "firmware", label: "固件烧录" },
-  { id: "tools", label: "调试工具" },
+  { id: "device-files", label: "设备文件管理", routeName: "device-files" },
+  { id: "firmware", label: "固件烧录", routeName: "firmware" },
+  { id: "project-tools", label: "项目工具", routeName: "project-tools" },
+  { id: "debug-tools", label: "调试工具", routeName: "debug-tools" },
 ]
 const unsubscribers = []
 
+watch(
+  () => route.meta.collapseTerminal,
+  (collapseTerminal) => {
+    if (collapseTerminal) terminalExpanded.value = false
+  },
+  { immediate: true },
+)
+
 function writeNotice(type, label, message) {
   terminal.value?.writeNotice({ type, label, message, timestamp: new Date() })
+}
+
+async function scrollTerminalToBottom() {
+  const wasCollapsed = !terminalExpanded.value
+  terminalExpanded.value = true
+  await nextTick()
+  if (wasCollapsed) await new Promise((resolve) => setTimeout(resolve, 200))
+  terminal.value?.scrollToBottom()
 }
 
 onMounted(() => {
@@ -54,7 +66,7 @@ onMounted(() => {
       connected.value = false
       deviceFiles.value = []
       selectedDeviceFile.value = ""
-      status.value = error?.message || "连接已断开"
+      notifyError(error || "设备连接已断开", "设备连接已断开")
     }),
   )
 })
@@ -66,7 +78,6 @@ onBeforeUnmount(() => {
 
 async function connect() {
   connecting.value = true
-  status.value = `正在连接${transportLabel.value}…`
   try {
     const transport = transportType.value === "serial"
       ? new WebSerialTransport()
@@ -77,12 +88,12 @@ async function connect() {
     await session.connect(transport, options)
     connected.value = true
     terminalExpanded.value = true
-    status.value = `${transportLabel.value}已连接`
     writeNotice("success", "连接", `${transportLabel.value}已连接`)
+    notifySuccess(`${transportLabel.value}已连接`, "设备连接")
     terminal.value?.focus()
   } catch (error) {
-    status.value = error.message
     writeNotice("error", "连接", error.message)
+    notifyError(error, "设备连接失败")
     await session.disconnect().catch(() => {})
   } finally {
     connecting.value = false
@@ -90,10 +101,14 @@ async function connect() {
 }
 
 async function disconnect() {
-  await session.disconnect()
-  connected.value = false
-  status.value = "已断开"
-  writeNotice("success", "连接", "设备连接已主动断开")
+  try {
+    await session.disconnect()
+    connected.value = false
+    writeNotice("success", "连接", "设备连接已主动断开")
+    notifySuccess("设备连接已主动断开", "设备连接")
+  } catch (error) {
+    notifyError(error, "断开设备失败")
+  }
 }
 
 async function sendTerminal(data) {
@@ -101,8 +116,8 @@ async function sendTerminal(data) {
   try {
     await session.write(data)
   } catch (error) {
-    status.value = error.message
     writeNotice("error", "终端", error.message)
+    notifyError(error, "终端发送失败")
   }
 }
 
@@ -111,21 +126,21 @@ async function runControl(label, action) {
   try {
     await action()
     writeNotice("success", label, "命令已发送")
+    notifySuccess("命令已发送", label)
   } catch (error) {
-    status.value = error.message
     writeNotice("error", label, error.message)
+    notifyError(error, `${label}失败`)
   }
 }
 
 async function executeScript() {
   if (!connected.value || !scriptCode.value.trim()) return
   terminalExpanded.value = true
-  status.value = "正在通过 Raw REPL 执行代码…"
   try {
     await session.executeRaw(scriptCode.value)
-    status.value = "代码执行完成，设备处于普通 REPL"
+    notifySuccess("代码执行完成，设备处于普通 REPL", "执行代码")
   } catch (error) {
-    status.value = `执行失败：${error.message}`
+    notifyError(error, "执行代码失败")
   }
 }
 
@@ -140,7 +155,6 @@ async function selectRunnerMode(mode) {
 async function refreshDeviceFiles() {
   if (!connected.value || loadingDeviceFiles.value) return
   loadingDeviceFiles.value = true
-  status.value = "正在扫描设备 Python 文件…"
   try {
     deviceFiles.value = await new FileService(session).listPythonFiles("/")
     if (!deviceFiles.value.includes(selectedDeviceFile.value)) {
@@ -148,9 +162,9 @@ async function refreshDeviceFiles() {
         ? "/main.py"
         : (deviceFiles.value[0] || "")
     }
-    status.value = `找到 ${deviceFiles.value.length} 个 Python 文件，设备处于普通 REPL`
+    notifySuccess(`找到 ${deviceFiles.value.length} 个 Python 文件`, "扫描设备文件")
   } catch (error) {
-    status.value = `扫描失败：${error.message}`
+    notifyError(error, "扫描设备文件失败")
   } finally {
     loadingDeviceFiles.value = false
   }
@@ -159,13 +173,12 @@ async function refreshDeviceFiles() {
 async function executeDeviceFile() {
   if (!connected.value || !selectedDeviceFile.value) return
   terminalExpanded.value = true
-  status.value = `正在启动 ${selectedDeviceFile.value}…`
   try {
     await session.executeFile(selectedDeviceFile.value)
-    status.value = `${selectedDeviceFile.value} 已启动，可在终端中查看输出或使用 Ctrl-C 中断`
+    notifySuccess(`${selectedDeviceFile.value} 已启动`, "运行设备文件")
     terminal.value?.focus()
   } catch (error) {
-    status.value = `启动失败：${error.message}`
+    notifyError(error, "运行设备文件失败")
   }
 }
 
@@ -176,7 +189,8 @@ function loadScript(event) {
     scriptCode.value = text
     terminalExpanded.value = true
     showRunner.value = true
-  })
+    notifySuccess(`已载入 ${file.name}`, "执行代码")
+  }).catch((error) => notifyError(error, "载入代码文件失败"))
   event.target.value = ""
 }
 </script>
@@ -220,33 +234,49 @@ function loadScript(event) {
 
     <div class="statusbar">
       <el-tag :type="connected ? 'success' : 'info'" size="small" effect="dark">{{ connected ? '在线' : '离线' }}</el-tag>
-      <span>{{ status }}</span>
+      <span>{{ connecting ? `正在连接${transportLabel}…` : (connected ? `${transportLabel}已连接` : '未连接设备') }}</span>
       <span class="compatibility" v-if="transportType === 'serial' && !WebSerialTransport.isSupported()">当前浏览器不支持 Web Serial</span>
     </div>
 
     <nav class="workspace-nav" aria-label="工作区">
       <div class="workspace-tabs">
-        <button
+        <RouterLink
           v-for="workspace in workspaces"
           :key="workspace.id"
-          type="button"
-          :class="['workspace-tab', { active: activeTab === workspace.id }]"
-          @click="activeTab = workspace.id"
+          :to="{ name: workspace.routeName }"
+          custom
+          v-slot="{ navigate }"
         >
-          {{ workspace.label }}
-        </button>
+          <button
+            type="button"
+            :class="['workspace-tab', { active: route.meta.workspace === workspace.id }]"
+            @click="navigate"
+          >
+            {{ workspace.label }}
+          </button>
+        </RouterLink>
       </div>
       <span class="workspace-hint">工具命令和设备输出会同步显示在下方终端</span>
     </nav>
 
     <main class="content">
-      <FilePanel v-if="activeTab === 'files'" :session="session" :connected="connected" />
-      <ProjectPanel v-if="activeTab === 'project'" :session="session" :connected="connected" />
-      <FirmwareFlasherPanel v-if="activeTab === 'firmware'" :connected="connected" @activity="terminal?.writeNotice($event)" />
-      <ToolLibraryPanel v-if="activeTab === 'tools'" :session="session" :connected="connected" />
+      <RouterView v-slot="{ Component, route: activeRoute }">
+        <component
+          :is="Component"
+          v-if="activeRoute.meta.workspace === 'firmware'"
+          :connected="connected"
+          @activity="terminal?.writeNotice($event)"
+        />
+        <component
+          :is="Component"
+          v-else
+          :session="session"
+          :connected="connected"
+        />
+      </RouterView>
     </main>
 
-    <section :class="['terminal-dock', { collapsed: !terminalExpanded, 'runner-open': terminalExpanded && showRunner }]">
+    <section :class="['terminal-dock', { collapsed: !terminalExpanded }]">
       <header class="terminal-dock-header" @dblclick="terminalExpanded = !terminalExpanded">
         <div class="terminal-title">
           <span :class="['status-dot', { online: connected }]"></span>
@@ -257,6 +287,7 @@ function loadScript(event) {
           <button type="button" :disabled="!connected" @click="runControl('中断', () => session.interrupt())">中断</button>
           <button type="button" :disabled="!connected" @click="runControl('软复位', () => session.softReset())">软复位</button>
           <button type="button" :class="{ active: showRunner }" @click="terminalExpanded = true; showRunner = !showRunner">执行代码</button>
+          <button type="button" @click="scrollTerminalToBottom">到底部</button>
           <button type="button" @click="terminal?.clear()">清屏</button>
           <button type="button" :aria-expanded="terminalExpanded" @click="terminalExpanded = !terminalExpanded">
             {{ terminalExpanded ? '收起' : '展开' }}
@@ -264,9 +295,12 @@ function loadScript(event) {
         </div>
       </header>
 
-      <div v-show="terminalExpanded" :class="['terminal-dock-body', { 'with-runner': showRunner }]">
-        <TerminalPanel ref="terminal" @input="sendTerminal" />
-        <aside v-if="showRunner" class="script-runner">
+      <el-row v-show="terminalExpanded" class="terminal-dock-body">
+        <el-col :xs="24" :md="showRunner ? 17 : 24" :lg="showRunner ? 18 : 24" class="terminal-pane">
+          <TerminalPanel ref="terminal" @input="sendTerminal" />
+        </el-col>
+        <el-col v-if="showRunner" :xs="24" :md="7" :lg="6" class="runner-pane">
+          <aside class="script-runner">
           <header>
             <div class="runner-tabs">
               <button type="button" :class="{ active: runnerMode === 'snippet' }" @click="selectRunnerMode('snippet')">代码片段</button>
@@ -307,8 +341,9 @@ function loadScript(event) {
               {{ runnerMode === 'snippet' ? '执行' : '运行文件' }}
             </button>
           </footer>
-        </aside>
-      </div>
+          </aside>
+        </el-col>
+      </el-row>
     </section>
 
     <el-dialog
