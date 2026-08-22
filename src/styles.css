@@ -53,6 +53,7 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .release-entry header { display: flex; align-items: center; gap: 10px; }
 .release-entry header time { color: var(--muted); font-size: 12px; }
 .release-version { padding: 3px 8px; color: #a5f3fc; background: #103044; border: 1px solid #14778e; border-radius: 999px; font: 650 12px "Cascadia Code", Consolas, monospace; }
+.release-current { color: #86efac; font-size: 11px; font-weight: 650; }
 .release-entry h3 { margin: 12px 0 5px; font-size: 18px; }
 .release-entry p { margin: 0 0 16px; color: var(--muted); line-height: 1.6; }
 .release-entry section { margin-top: 14px; }
@@ -116,6 +117,21 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .editor .el-textarea, .editor .el-textarea__inner { height: 100%; border: 0; border-radius: 0; font: 14px/1.55 "Cascadia Code", Consolas, monospace; }
 .editor-title { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; }
 .editor-title code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-workspace { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; overflow: hidden; }
+.project-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.project-heading h2 { margin: 0 0 4px; font-size: 20px; }
+.project-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.project-actions { display: flex; flex: none; gap: 8px; }
+.project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; min-height: 0; }
+.project-pane { min-width: 0; height: 100%; overflow: hidden; }
+.project-pane-body { height: calc(100% - 57px); padding: 8px; overflow: auto; }
+.project-pane-body > .el-empty { height: 100%; }
+.project-tree { min-width: 0; background: transparent; }
+.project-tree-node { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding-right: 8px; }
+.project-tree-name { display: flex; min-width: 0; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-tree-name i { width: 18px; flex: none; font-style: normal; text-align: center; }
+.project-tree-node small { flex: none; color: var(--muted); font-size: 11px; }
+
 .firmware-workspace { overflow: auto; padding: 0; }
 .flash-page { display: grid; width: min(1180px, 100%); min-height: 100%; margin: 0 auto; padding: 18px; gap: 14px; }
 .flash-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -136,6 +152,8 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .flash-settings { display: grid; grid-template-columns: minmax(160px, 220px) minmax(160px, 220px) minmax(260px, 1fr); gap: 14px; }
 .flash-settings .el-form-item { margin: 0; }
 .flash-options .el-form-item__content { gap: 16px; }
+.flash-option-with-help { display: flex; flex-direction: column; }
+.flash-option-with-help span { max-width: 360px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .advanced-flash-settings { margin-top: 12px; border-bottom: 0; }
 .flash-settings.advanced { grid-template-columns: repeat(3, minmax(160px, 1fr)); padding-top: 4px; }
 .flash-actionbar { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 68px; padding: 10px 12px 10px 16px; background: rgba(13, 23, 37, .96); border: 1px solid #30425a; border-radius: 10px; backdrop-filter: blur(10px); }
@@ -203,6 +221,9 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
   .script-runner { border-top: 1px solid var(--border); border-left: 0; }
   .file-workspace { overflow: auto; }
   .file-grid { grid-template-columns: 1fr; grid-template-rows: 360px 440px; min-height: auto; }
+  .project-workspace { overflow: auto; }
+  .project-heading { align-items: flex-start; flex-direction: column; }
+  .project-grid { grid-template-columns: 1fr; grid-template-rows: repeat(2, 380px); min-height: 772px; }
   .keyboard-layout { grid-template-columns: 1fr; }
   .profile-list { width: 100%; }
   .profile-options { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
@@ -224,6 +245,8 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
   .connection-controls > * { max-width: 100%; }
   .workspace-tabs { width: 100%; }
   .workspace-tab { flex: 1; padding-inline: 6px; }
+  .project-actions { width: 100%; }
+  .project-actions .el-button { flex: 1; margin: 0; }
   .terminal-title { display: none; }
   .dock-actions { width: 100%; justify-content: space-between; }
   .dock-actions button { padding-inline: 6px; }

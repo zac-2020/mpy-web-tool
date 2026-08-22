@@ -12,6 +12,11 @@ test("当前版本存在对应的更新说明", () => {
   assert.equal(releaseNotes[0].version, packageInfo.version)
 })
 
+test("版本更新说明按日期从新到旧排列", () => {
+  const dates = releaseNotes.map((release) => release.date)
+  assert.deepEqual(dates, [...dates].sort().reverse())
+})
+
 test("版本更新说明结构完整且版本号不重复", () => {
   const versions = new Set()
   for (const release of releaseNotes) {

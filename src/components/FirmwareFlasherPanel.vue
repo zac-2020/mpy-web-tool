@@ -18,7 +18,6 @@ const boardModels = [
 
 const selectedBoardId = ref("esp32c3")
 const downloadUrl = ref(boardModels[0].url)
-const defaultAddress = ref(boardModels[0].address)
 const images = ref([])
 const dragging = ref(false)
 const baudRate = ref(460800)
@@ -54,24 +53,31 @@ const imageError = computed(() => {
   return ""
 })
 
-// 切换板子型号，并同步官方固件地址和推荐烧录偏移。
+// 切换板子型号，并同步官方固件下载地址。
 function selectBoard() {
   downloadUrl.value = selectedBoard.value.url
-  defaultAddress.value = selectedBoard.value.address
 }
 
 // 将本地选择或拖放的一个或多个镜像加入待烧录列表。
 async function addLocalFiles(files) {
-  let added = false
-  for (const file of files) {
-    if (!file.name.toLowerCase().endsWith(".bin")) continue
-    images.value.push({ name: file.name, address: defaultAddress.value, data: new Uint8Array(await file.arrayBuffer()) })
-    added = true
+  const selectedFiles = Array.from(files)
+  if (!selectedFiles.length) return
+
+  const invalidFiles = selectedFiles.filter((file) => !file.name.toLowerCase().endsWith(".bin"))
+  if (invalidFiles.length) {
+    message.value = `仅支持 .bin 固件文件：${invalidFiles.map((file) => file.name).join("、")}`
+    messageType.value = "error"
+    report("error", message.value)
+    return
   }
-  if (added) {
-    progress.value = 0
-    message.value = ""
+
+  for (const file of selectedFiles) {
+    images.value.push({ name: file.name, address: selectedBoard.value.address, data: new Uint8Array(await file.arrayBuffer()) })
   }
+  progress.value = 0
+  message.value = `已添加 ${selectedFiles.length} 个 .bin 固件文件`
+  messageType.value = "success"
+  report("success", message.value)
 }
 
 async function selectLocalFiles(event) {
@@ -297,9 +303,9 @@ onBeforeUnmount(() => disconnectLoader())
             @dragleave.prevent="dragging = false"
             @drop.prevent="dropLocalFiles"
           >
-            <input class="hidden-input" type="file" accept=".bin,application/octet-stream" multiple @change="selectLocalFiles" />
+            <input class="hidden-input" type="file" accept=".bin" multiple @change="selectLocalFiles" />
             <strong>{{ dragging ? '松开以添加固件' : '选择或拖放 .bin 固件' }}</strong>
-            <span>新文件默认写入 {{ defaultAddress }}，添加后可以单独修改地址</span>
+            <span>按当前芯片推荐地址 {{ selectedBoard.address }} 添加，之后可单独修改</span>
           </label>
 
           <el-table v-if="images.length" :data="images" class="firmware-table">
@@ -336,11 +342,11 @@ onBeforeUnmount(() => disconnectLoader())
               <el-option label="921600" :value="921600" />
             </el-select>
           </el-form-item>
-          <el-form-item label="新镜像默认地址">
-            <el-input v-model="defaultAddress" placeholder="0x0" />
-          </el-form-item>
           <el-form-item label="写入选项" class="flash-options">
-            <el-checkbox v-model="compress">压缩传输</el-checkbox>
+            <div class="flash-option-with-help">
+              <el-checkbox v-model="compress">压缩传输</el-checkbox>
+              <span>传输前压缩，设备端解压后写入；不会改变固件内容，通常烧录更快，异常时可关闭。</span>
+            </div>
             <el-checkbox v-model="eraseAll">写入前擦除整片 Flash</el-checkbox>
           </el-form-item>
         </el-form>

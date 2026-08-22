@@ -17,6 +17,11 @@
 - 设置普通键、修饰键、媒体键、宏、LED 颜色和亮度。
 - 复制内置预设为自定义预设、切换预设、删除自定义预设和测试动作。
 
+## 路线图
+
+计划使用 Electron 将现有 Vue 3 应用扩展为桌面版，同时保持网页版独立可用。具体阶段和待办事项见 [TODO.md](./TODO.md)。
+
+
 ## 运行
 开发环境使用 Node.js 25，项目根目录提供了 `.nvmrc`。
 
@@ -46,7 +51,7 @@ npm run dev -- --host 0.0.0.0
 3. 运行版本一致性测试和生产构建。
 
 ```bash
-npm version 1.1.0 --no-git-tag-version
+npm version 0.4.0 --no-git-tag-version
 npm test
 npm run build
 ```

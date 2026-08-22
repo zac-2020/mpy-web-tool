@@ -10,6 +10,7 @@ import { WebSerialTransport } from "./transports/web_serial.js"
 import { WebReplTransport } from "./transports/webrepl.js"
 
 const FirmwareFlasherPanel = defineAsyncComponent(() => import("./components/FirmwareFlasherPanel.vue"))
+const ProjectPanel = defineAsyncComponent(() => import("./components/ProjectPanel.vue"))
 
 const session = new DeviceSession()
 const terminal = ref(null)
@@ -35,6 +36,7 @@ const appVersion = __APP_VERSION__
 const transportLabel = computed(() => transportType.value === "serial" ? "USB 串口" : "WebREPL")
 const workspaces = [
   { id: "files", label: "设备文件" },
+  { id: "project", label: "项目管理" },
   { id: "firmware", label: "固件烧录" },
   { id: "tools", label: "调试工具" },
 ]
@@ -239,6 +241,7 @@ function loadScript(event) {
 
     <main class="content">
       <FilePanel v-if="activeTab === 'files'" :session="session" :connected="connected" />
+      <ProjectPanel v-if="activeTab === 'project'" :session="session" :connected="connected" />
       <FirmwareFlasherPanel v-if="activeTab === 'firmware'" :connected="connected" @activity="terminal?.writeNotice($event)" />
       <ToolLibraryPanel v-if="activeTab === 'tools'" :session="session" :connected="connected" />
     </main>
@@ -319,6 +322,7 @@ function loadScript(event) {
         <article v-for="release in releaseNotes" :key="release.version" class="release-entry">
           <header>
             <span class="release-version">v{{ release.version }}</span>
+            <span v-if="release.version === appVersion" class="release-current">当前</span>
             <time :datetime="release.date">{{ release.date }}</time>
           </header>
           <h3>{{ release.title }}</h3>
