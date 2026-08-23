@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { ESPLoader, Transport } from "esptool-js"
+import ConfirmDialog from "../components/ConfirmDialog.vue"
 import OperationProgressDialog from "../components/OperationProgressDialog.vue"
-import { flashWriteProgress } from "../components/operation_progress.js"
+import { flashWriteProgress, runFlashSteps } from "../components/operation_progress.js"
 import WorkspacePage from "../components/WorkspacePage.vue"
 import { notifyError, notifySuccess } from "../services/notification.js"
 
@@ -32,7 +33,7 @@ const baudRate = ref(460800)
 const flashMode = ref("keep")
 const flashFrequency = ref("keep")
 const flashSize = ref("keep")
-const eraseAll = ref(false)
+const eraseAll = ref(true)
 const compress = ref(true)
 const settingsVisible = ref(false)
 const operation = ref("")
@@ -227,7 +228,7 @@ async function disconnectLoader() {
   }
 }
 
-// 擦除整片 Flash；二次确认由按钮外层 Popconfirm 统一处理。
+// 擦除整片 Flash；二次确认由按钮外层 Dialog 统一处理。
 async function eraseFlash() {
   operation.value = "erase"
   report("command", "", "擦除整片 Flash")
@@ -245,21 +246,33 @@ async function eraseFlash() {
   }
 }
 
-// 按镜像列表和高级参数写入固件并进行校验；确认由 Popconfirm 处理。
+// 按镜像列表和高级参数写入固件并进行校验；确认由 Dialog 处理。
 async function flashFirmware() {
   if (imageError.value) return
+  const eraseBeforeWrite = eraseAll.value
   const summary = images.value.map((image) => `${image.name} → ${image.address}`).join("\n")
-  operation.value = "flash"
+  operation.value = eraseBeforeWrite ? "erase" : "flash"
   progress.value = 0
   report("command", "", `烧录 ${selectedBoard.value.name}\n${summary}`)
   try {
     if (!await openLoader()) return
-    await loader.writeFlash({
-      fileArray: images.value.map((image) => ({ data: image.data, address: Number.parseInt(image.address, 16) })),
-      flashMode: flashMode.value, flashFreq: flashFrequency.value, flashSize: flashSize.value,
-      eraseAll: eraseAll.value, compress: compress.value,
-      reportProgress(_fileIndex, written, total) { progress.value = flashWriteProgress(written, total) },
-    })
+    await runFlashSteps(
+      eraseBeforeWrite,
+      async () => {
+        report("command", "", "写入前擦除整片 Flash")
+        await loader.eraseFlash()
+      },
+      async () => {
+        operation.value = "flash"
+        progress.value = 0
+        await loader.writeFlash({
+          fileArray: images.value.map((image) => ({ data: image.data, address: Number.parseInt(image.address, 16) })),
+          flashMode: flashMode.value, flashFreq: flashFrequency.value, flashSize: flashSize.value,
+          eraseAll: false, compress: compress.value,
+          reportProgress(_fileIndex, written, total) { progress.value = flashWriteProgress(written, total) },
+        })
+      },
+    )
     await loader.after("hard_reset")
     progress.value = 100
     const successMessage = "固件烧录和校验完成，设备已硬复位"
@@ -290,34 +303,32 @@ onBeforeUnmount(() => disconnectLoader())
         >
           读取设备信息
         </el-button>
-        <el-popconfirm
-          title="将擦除设备整片 Flash，原有固件和文件均无法恢复。确认继续？"
+        <ConfirmDialog
+          title="确认擦除 Flash"
+          message="将擦除设备整片 Flash，原有固件和文件均无法恢复。确认继续？"
           confirm-button-text="确认擦除"
           confirm-button-type="danger"
-          cancel-button-text="取消"
-          width="300"
           @confirm="eraseFlash"
         >
-          <template #reference>
-            <el-button type="danger" plain :disabled="!serialPortAvailable || !supported || busy" :loading="operation === 'erase'">
+          <template #reference="{ open }">
+            <el-button type="danger" plain :disabled="!serialPortAvailable || !supported || busy" :loading="operation === 'erase'" @click="open">
               擦除 Flash
             </el-button>
           </template>
-        </el-popconfirm>
-        <el-popconfirm
-          :title="flashConfirmation"
+        </ConfirmDialog>
+        <ConfirmDialog
+          title="确认烧录固件"
+          :message="flashConfirmation"
           confirm-button-text="开始烧录"
           confirm-button-type="warning"
-          cancel-button-text="取消"
-          width="320"
           @confirm="flashFirmware"
         >
-          <template #reference>
-            <el-button type="primary" :disabled="!serialPortAvailable || !supported || !!imageError || busy" :loading="operation === 'flash'">
+          <template #reference="{ open }">
+            <el-button type="primary" :disabled="!serialPortAvailable || !supported || !!imageError || busy" :loading="operation === 'flash'" @click="open">
               烧录固件
             </el-button>
           </template>
-        </el-popconfirm>
+        </ConfirmDialog>
       </el-space>
     </template>
 

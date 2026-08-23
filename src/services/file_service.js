@@ -71,7 +71,8 @@ export class FileService {
     await this.writeBytes(path, new TextEncoder().encode(content))
   }
 
-  async writeBytes(path, bytes) {
+  async writeBytes(path, bytes, onProgress, signal) {
+    signal?.throwIfAborted()
     const temporaryPath = `${path}.mpy-upload`
     const removeTemporary = [
       "import os",
@@ -87,6 +88,7 @@ export class FileService {
     )
     try {
       for (let offset = 0; offset < bytes.length; offset += WRITE_CHUNK_SIZE) {
+        signal?.throwIfAborted()
         const chunk = bytes.slice(offset, offset + WRITE_CHUNK_SIZE)
         const hex = Array.from(chunk, (value) => value.toString(16).padStart(2, "0")).join("")
         await this.session.executeRaw([
@@ -98,8 +100,11 @@ export class FileService {
           label: "文件上传",
           displayCode: `# 写入 ${path}：${offset + chunk.length} / ${bytes.length} bytes`,
         })
+        signal?.throwIfAborted()
+        onProgress?.(offset + chunk.length, bytes.length)
       }
 
+      signal?.throwIfAborted()
       await this.session.executeRaw([
         "import os",
         "try:",
@@ -122,6 +127,18 @@ export class FileService {
 
   async mkdir(path) {
     await this.session.executeRaw(`import os\nos.mkdir(${quote(path)})`, { label: `创建目录 ${path}` })
+  }
+
+  async ensureDirectories(paths) {
+    if (!paths.length) return
+    await this.session.executeRaw([
+      "import os",
+      `for p in ${quote(paths)}:`,
+      " try:",
+      "  os.mkdir(p)",
+      " except OSError:",
+      "  pass",
+    ].join("\n"), { label: "创建项目目录" })
   }
 
   async remove(path, isDirectory = false) {

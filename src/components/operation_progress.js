@@ -5,3 +5,8 @@ export function nextRandomProgress(current, random = Math.random) {
 export function flashWriteProgress(written, total) {
   return total ? Math.floor(written * 100 / total) : 0
 }
+
+export async function runFlashSteps(eraseBeforeWrite, erase, write) {
+  if (eraseBeforeWrite) await erase()
+  await write()
+}

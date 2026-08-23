@@ -8,9 +8,11 @@ const props = defineProps({
   message: { type: String, default: "请稍候…" },
   percentage: Number,
   status: { type: String, default: "" },
+  cancelable: Boolean,
+  cancelDisabled: Boolean,
 })
 
-const emit = defineEmits(["update:modelValue"])
+const emit = defineEmits(["update:modelValue", "cancel"])
 const randomPercentage = ref(0)
 const displayedPercentage = computed(() => props.percentage ?? randomPercentage.value)
 const progressStatus = computed(() => props.status || (displayedPercentage.value >= 100 ? "success" : undefined))
@@ -66,6 +68,9 @@ onBeforeUnmount(() => clearInterval(randomTimer))
         <el-text :type="messageType">{{ message }}</el-text>
       </el-row>
     </el-space>
+    <template v-if="cancelable" #footer>
+      <el-button type="danger" plain :disabled="cancelDisabled" @click="emit('cancel')">中止</el-button>
+    </template>
   </el-dialog>
 </template>
 

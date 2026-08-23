@@ -82,3 +82,30 @@ export function buildLocalProject(files) {
     tree: roots,
   }
 }
+
+export function buildProjectUpload(project) {
+  const directories = []
+  const files = []
+  const root = project.tree.length === 1 && project.tree[0].type === "dir" ? project.tree[0].children : project.tree
+
+  function collect(nodes, parent = "") {
+    for (const node of nodes) {
+      const path = `${parent}/${node.label}`
+      if (node.type === "dir") {
+        directories.push(path)
+        collect(node.children, path)
+      } else {
+        files.push({ path, file: node.file, size: node.size })
+      }
+    }
+  }
+
+  collect(root)
+  return { directories, files }
+}
+
+export async function runProjectUpload(mode, clear, upload) {
+  if (mode === "clean" && !await clear()) return false
+  await upload()
+  return true
+}

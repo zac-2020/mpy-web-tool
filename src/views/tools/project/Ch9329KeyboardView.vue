@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue"
+import ConfirmDialog from "../../../components/ConfirmDialog.vue"
 import { notifyError, notifyInfo, notifySuccess } from "../../../services/notification.js"
 
 const props = defineProps({
@@ -161,18 +162,17 @@ function actionSummary(action) {
           </el-space>
           <el-divider />
           <el-button class="full-button" :disabled="!profile" @click="duplicateProfile">复制为自定义预设</el-button>
-          <el-popconfirm
-            :title="`确认删除自定义预设“${profile?.name || ''}”？删除后无法恢复。`"
+          <ConfirmDialog
+            title="确认删除自定义预设"
+            :message="`确认删除自定义预设“${profile?.name || ''}”？删除后无法恢复。`"
             confirm-button-text="确认删除"
             confirm-button-type="danger"
-            cancel-button-text="取消"
-            width="280"
             @confirm="deleteProfile"
           >
-            <template #reference>
-              <el-button class="full-button" type="danger" plain :disabled="busy || !profile || profile.readonly">删除当前预设</el-button>
+            <template #reference="{ open }">
+              <el-button class="full-button" type="danger" plain :disabled="busy || !profile || profile.readonly" @click="open">删除当前预设</el-button>
             </template>
-          </el-popconfirm>
+          </ConfirmDialog>
         </el-card>
         </el-col>
 

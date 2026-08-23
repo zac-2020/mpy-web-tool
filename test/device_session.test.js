@@ -42,6 +42,24 @@ class RawReplTransport extends FakeTransport {
   }
 }
 
+class BatchRawReplTransport extends FakeTransport {
+  constructor() {
+    super()
+    this.commandIndex = 0
+  }
+
+  async write(data) {
+    await super.write(data)
+    const bytes = typeof data === "string" ? encoder.encode(data) : data
+    if (bytes.length === 2 && bytes[0] === 13 && bytes[1] === 1) {
+      queueMicrotask(() => this.onData(encoder.encode("raw REPL; CTRL-B to exit\r\n>")))
+    } else if (bytes.length === 1 && bytes[0] === 4 && this.commandIndex < 2) {
+      this.commandIndex += 1
+      queueMicrotask(() => this.onData(encoder.encode(`OK${this.commandIndex}\r\n\x04\x04>`)))
+    }
+  }
+}
+
 class ProjectStartupTransport extends FakeTransport {
   async write(data) {
     await super.write(data)
@@ -94,6 +112,23 @@ test("Raw REPL 使用官方控制序列并解析标准输出", async () => {
   assert.deepEqual([...transport.writes[0]], [13, 3])
   assert.deepEqual([...transport.writes[1]], [13, 1])
   assert.deepEqual([...transport.writes.at(-1)], [2])
+})
+
+test("批量 Raw REPL 连续执行命令后只软复位一次", async () => {
+  const session = new DeviceSession()
+  const transport = new BatchRawReplTransport()
+  await session.connect(transport)
+
+  const output = await session.executeRawBatch(async (execute) => [
+    await execute("print(1)"),
+    await execute("print(2)"),
+  ])
+
+  assert.deepEqual(output, ["1\r\n", "2\r\n"])
+  assert.equal(transport.writes.filter((item) => item instanceof Uint8Array && item.length === 2 && item[1] === 1).length, 1)
+  assert.equal(transport.writes.filter((item) => item instanceof Uint8Array && item.length === 1 && item[0] === 2).length, 1)
+  assert.equal(transport.writes.filter((item) => item instanceof Uint8Array && item.length === 1 && item[0] === 4).length, 3)
+  assert.deepEqual([...transport.writes.at(-1)], [4])
 })
 
 test("项目检测通过软复位启动日志识别跨数据块标识", async () => {
@@ -184,6 +219,7 @@ test("Raw REPL 执行期间拒绝普通终端写入", async () => {
 
 test("文件上传使用临时文件和较大的分块", async () => {
   const commands = []
+  const progress = []
   const session = {
     async executeRaw(code) {
       commands.push(code)
@@ -191,13 +227,43 @@ test("文件上传使用临时文件和较大的分块", async () => {
     },
   }
   const bytes = new Uint8Array(9000)
-  await new FileService(session).writeBytes("/main.py", bytes)
+  await new FileService(session).writeBytes("/main.py", bytes, (written, total) => progress.push([written, total]))
 
   const chunks = commands.filter((command) => command.includes("unhexlify"))
   assert.equal(chunks.length, 3)
   assert.match(commands[0], /main\.py\.mpy-upload/)
   assert.match(commands.at(-1), /os\.rename/)
   assert.match(commands.at(-1), /main\.py/)
+  assert.deepEqual(progress, [[4096, 9000], [8192, 9000], [9000, 9000]])
+})
+
+test("中止文件上传会停止后续分块并清理临时文件", async () => {
+  const commands = []
+  const controller = new AbortController()
+  const session = {
+    async executeRaw(code) {
+      commands.push(code)
+      if (code.includes("unhexlify")) controller.abort()
+      return ""
+    },
+  }
+
+  await assert.rejects(
+    new FileService(session).writeBytes("/main.py", new Uint8Array(9000), undefined, controller.signal),
+    { name: "AbortError" },
+  )
+  assert.equal(commands.filter((command) => command.includes("unhexlify")).length, 1)
+  assert.ok(!commands.some((command) => command.includes("os.rename")))
+  assert.match(commands.at(-1), /os\.remove/)
+})
+
+test("批量创建项目目录只发送一次设备命令", async () => {
+  const commands = []
+  const session = { async executeRaw(code) { commands.push(code); return "" } }
+  await new FileService(session).ensureDirectories(["/lib", "/lib/drivers"])
+
+  assert.equal(commands.length, 1)
+  assert.match(commands[0], /\/lib\/drivers/)
 })
 
 test("文件读取拒绝无效十六进制响应", async () => {

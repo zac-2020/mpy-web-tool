@@ -1,9 +1,11 @@
 <script setup>
 import { computed, ref, watch } from "vue"
+import ConfirmDialog from "../components/ConfirmDialog.vue"
+import OperationProgressDialog from "../components/OperationProgressDialog.vue"
 import WorkspacePage from "../components/WorkspacePage.vue"
 import { FileService } from "../services/file_service.js"
 import { notifyError, notifyInfo, notifySuccess } from "../services/notification.js"
-import { buildLocalProject } from "../services/project_files.js"
+import { buildLocalProject, buildProjectUpload, runProjectUpload } from "../services/project_files.js"
 import { readDirectoryFiles } from "../services/project_files.js"
 
 const props = defineProps({ session: { type: Object, required: true }, connected: Boolean })
@@ -13,14 +15,22 @@ const deviceTreeKey = ref(0)
 const deviceTreeEnabled = ref(false)
 const deviceTreeLoading = ref(false)
 const clearingDeviceFiles = ref(false)
+const uploading = ref(false)
+const projectUploadMode = ref("")
+const uploadCancelling = ref(false)
+const uploadProgress = ref(0)
+const uploadMessage = ref("")
+const downloadingPath = ref("")
 const deviceTreeError = ref("")
 const service = computed(() => new FileService(props.session))
+const fileTransferBusy = computed(() => !!projectUploadMode.value || uploading.value || clearingDeviceFiles.value || !!downloadingPath.value)
 const deviceTreeProps = Object.freeze({
   children: "children",
   label: "label",
   disabled: "disabled",
   isLeaf: "leaf",
 })
+let uploadController
 
 watch(() => props.connected, () => {
   deviceTreeKey.value += 1
@@ -71,20 +81,102 @@ function refreshDeviceTree() {
   deviceTreeKey.value += 1
 }
 
-async function clearDeviceFiles() {
+async function uploadLocalProject() {
+  if (!props.connected || !localProject.value.fileCount || uploading.value) return
+  const upload = buildProjectUpload(localProject.value)
+  const totalSize = upload.files.reduce((total, item) => total + item.size, 0)
+  let completedSize = 0
+  const controller = new AbortController()
+  uploadController = controller
+  uploading.value = true
+  uploadCancelling.value = false
+  uploadProgress.value = 0
+  try {
+    await props.session.executeRawBatch(async (executeRaw) => {
+      const batchService = new FileService({ executeRaw })
+      await batchService.ensureDirectories(upload.directories)
+      controller.signal.throwIfAborted()
+      for (const item of upload.files) {
+        controller.signal.throwIfAborted()
+        uploadMessage.value = `正在上传 ${item.path}…`
+        const bytes = new Uint8Array(await item.file.arrayBuffer())
+        await batchService.writeBytes(item.path, bytes, (written) => {
+          uploadProgress.value = totalSize ? Math.round((completedSize + written) * 100 / totalSize) : 0
+        }, controller.signal)
+        completedSize += bytes.length
+      }
+    })
+    uploadProgress.value = 100
+    notifySuccess(`已上传 ${upload.files.length} 个文件到设备`, "项目上传完成")
+  } catch (error) {
+    if (error.name === "AbortError") {
+      notifyInfo("上传已中止；已完成的文件保留，当前临时文件已清理", "项目上传")
+    } else {
+      notifyError(error, "项目上传失败")
+    }
+  } finally {
+    if (uploadController === controller) uploadController = null
+    uploading.value = false
+    uploadCancelling.value = false
+  }
+}
+
+async function startProjectUpload(mode) {
+  if (!props.connected || !localProject.value.fileCount || fileTransferBusy.value) return
+  projectUploadMode.value = mode
+  try {
+    await runProjectUpload(mode, () => clearDeviceFiles(false), uploadLocalProject)
+  } finally {
+    projectUploadMode.value = ""
+    deviceTreeEnabled.value = false
+    deviceTreeLoading.value = false
+    deviceTreeError.value = ""
+  }
+}
+
+function showDiffSyncDevelopment() {
+  notifyInfo("差异同步功能正在开发中", "差异同步")
+}
+
+function cancelUpload() {
+  if (!uploadController || uploadController.signal.aborted) return
+  uploadCancelling.value = true
+  uploadMessage.value = "正在中止上传并清理临时文件…"
+  uploadController.abort()
+}
+
+async function downloadDeviceFile(file) {
+  if (!props.connected || file.type !== "file" || fileTransferBusy.value) return
+  downloadingPath.value = file.path
+  try {
+    const bytes = await service.value.readBytes(file.path)
+    const url = URL.createObjectURL(new Blob([bytes]))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = file.label
+    link.click()
+    URL.revokeObjectURL(url)
+    notifySuccess(`${file.label} 已交给浏览器下载`, "设备文件下载")
+  } catch (error) {
+    notifyError(error, `下载 ${file.path} 失败`)
+  } finally {
+    downloadingPath.value = ""
+  }
+}
+
+async function clearDeviceFiles(refreshAfter = true) {
   if (!props.connected || clearingDeviceFiles.value) return
   clearingDeviceFiles.value = true
-  notifyInfo("正在递归删除设备文件并保留 /boot.py…", "清空设备文件")
   try {
     const result = await service.value.clearDeviceFiles()
     notifySuccess(`共删除 ${result.removed.length} 项，已保留 /boot.py`, "设备文件已清空")
+    return true
   } catch (error) {
     notifyError(error, "清空设备文件失败")
+    return false
   } finally {
     clearingDeviceFiles.value = false
-    deviceTreeEnabled.value = true
-    deviceTreeError.value = ""
-    deviceTreeKey.value += 1
+    if (refreshAfter) refreshDeviceTree()
   }
 }
 
@@ -158,9 +250,39 @@ async function loadDeviceNode(node, resolve) {
                     <el-text v-else type="info" size="small">选择一个本地项目目录作为工作区</el-text>
                   </el-col>
                   <el-col :span="11" class="project-pane-actions">
-                    <el-button type="primary" plain @click="chooseLocalFolder">
-                      {{ localProject.fileCount ? '重新选择' : '打开文件夹' }}
-                    </el-button>
+                    <el-space wrap>
+                      <el-button plain :disabled="fileTransferBusy" @click="chooseLocalFolder">
+                        {{ localProject.fileCount ? '重新选择' : '打开文件夹' }}
+                      </el-button>
+                      <el-button @click="showDiffSyncDevelopment">差异同步</el-button>
+                      <el-button
+                        type="primary"
+                        :disabled="!connected || !localProject.fileCount || fileTransferBusy"
+                        :loading="projectUploadMode === 'incremental' && uploading"
+                        @click="startProjectUpload('incremental')"
+                      >
+                        增量上传
+                      </el-button>
+                      <ConfirmDialog
+                        title="确认纯净上传"
+                        message="将先清空设备内除 /boot.py 外的所有文件和目录，再上传当前项目。此操作无法恢复。"
+                        confirm-button-text="开始纯净上传"
+                        confirm-button-type="danger"
+                        @confirm="startProjectUpload('clean')"
+                      >
+                        <template #reference="{ open }">
+                          <el-button
+                            type="danger"
+                            plain
+                            :disabled="!connected || !localProject.fileCount || fileTransferBusy"
+                            :loading="projectUploadMode === 'clean'"
+                            @click="open"
+                          >
+                            纯净上传
+                          </el-button>
+                        </template>
+                      </ConfirmDialog>
+                    </el-space>
                   </el-col>
                 </el-row>
               </el-col>
@@ -213,31 +335,30 @@ async function loadDeviceNode(node, resolve) {
                       <el-button
                         type="primary"
                         plain
-                        :disabled="!connected || clearingDeviceFiles"
+                        :disabled="!connected || clearingDeviceFiles || fileTransferBusy"
                         :loading="deviceTreeLoading"
                         @click="refreshDeviceTree"
                       >
                         {{ deviceTreeEnabled ? '刷新' : '读取文件' }}
                       </el-button>
-                      <el-popconfirm
-                        title="将删除设备内除 /boot.py 外的所有文件和目录，且无法恢复。确认继续？"
+                      <ConfirmDialog
+                        title="确认清空设备文件"
+                        message="将删除设备内除 /boot.py 外的所有文件和目录，且无法恢复。确认继续？"
                         confirm-button-text="确认清空"
                         confirm-button-type="danger"
-                        cancel-button-text="取消"
-                        width="320"
                         @confirm="clearDeviceFiles"
                       >
-                        <template #reference>
+                        <template #reference="{ open }">
                           <el-button
                             type="danger"
-                            link
-                            :disabled="!connected || deviceTreeLoading"
+                            :disabled="!connected || deviceTreeLoading || fileTransferBusy"
                             :loading="clearingDeviceFiles"
+                            @click="open"
                           >
-                            清空设备
+                            清空设备文件
                           </el-button>
                         </template>
-                      </el-popconfirm>
+                      </ConfirmDialog>
                     </el-space>
                   </el-col>
                 </el-row>
@@ -261,12 +382,38 @@ async function loadDeviceNode(node, resolve) {
             <template #default="{ data }">
               <span class="project-tree-node">
                 <span class="project-tree-name"><i>{{ data.type === 'dir' ? '📁' : '📄' }}</i>{{ data.label }}</span>
-                <small v-if="data.type === 'file'">{{ formatSize(data.size) }}</small>
+                <el-space v-if="data.type === 'file'" :size="8">
+                  <small>{{ formatSize(data.size) }}</small>
+                  <el-button
+                    type="primary"
+                    link
+                    :disabled="fileTransferBusy"
+                    :loading="downloadingPath === data.path"
+                    @click.stop="downloadDeviceFile(data)"
+                  >
+                    下载
+                  </el-button>
+                </el-space>
               </span>
             </template>
           </el-tree>
         </el-card>
       </el-col>
     </el-row>
+
+    <OperationProgressDialog
+      :model-value="uploading"
+      title="上传项目"
+      :message="uploadMessage"
+      :percentage="uploadProgress"
+      cancelable
+      :cancel-disabled="uploadCancelling"
+      @cancel="cancelUpload"
+    />
+    <OperationProgressDialog
+      :model-value="clearingDeviceFiles"
+      title="清空设备文件"
+      message="正在递归删除设备文件并保留 /boot.py…"
+    />
   </WorkspacePage>
 </template>

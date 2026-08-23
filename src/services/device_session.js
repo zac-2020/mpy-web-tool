@@ -214,6 +214,29 @@ export class DeviceSession {
     return next
   }
 
+  async executeRawCode(code) {
+    const resultPromise = this.collectUntil((bytes) => {
+      const size = bytes.length
+      return size >= 2 && bytes[size - 2] === 4 && bytes[size - 1] === 62
+    }, 15000)
+    const command = encoder.encode(code)
+    for (let offset = 0; offset < command.length; offset += 256) {
+      await this.writeDirect(command.slice(offset, offset + 256))
+      await delay(10)
+    }
+    await this.writeDirect(new Uint8Array([4]))
+    const response = await resultPromise
+
+    let text = decode(response)
+    const okIndex = text.indexOf("OK")
+    if (okIndex >= 0) text = text.slice(okIndex + 2)
+    const parts = text.split("\x04")
+    const stdout = parts[0] || ""
+    const stderr = parts[1] || ""
+    if (stderr.trim()) throw new Error(stderr.trim())
+    return stdout
+  }
+
   executeRaw(code, { label = "Raw REPL", displayCode = code } = {}) {
     return this.runExclusive(async () => {
       this.rawActive = true
@@ -237,27 +260,9 @@ export class DeviceSession {
         await this.writeDirect(new Uint8Array([4]))
         await rebootPromise
 
-        const resultPromise = this.collectUntil((bytes) => {
-          const size = bytes.length
-          return size >= 2 && bytes[size - 2] === 4 && bytes[size - 1] === 62
-        }, 15000)
-        const command = encoder.encode(code)
-        for (let offset = 0; offset < command.length; offset += 256) {
-          await this.writeDirect(command.slice(offset, offset + 256))
-          await delay(10)
-        }
-        await this.writeDirect(new Uint8Array([4]))
-        const response = await resultPromise
+        const stdout = await this.executeRawCode(code)
         await this.writeDirect(new Uint8Array([2]))
         enteredRaw = false
-
-        let text = decode(response)
-        const okIndex = text.indexOf("OK")
-        if (okIndex >= 0) text = text.slice(okIndex + 2)
-        const parts = text.split("\x04")
-        const stdout = parts[0] || ""
-        const stderr = parts[1] || ""
-        if (stderr.trim()) throw new Error(stderr.trim())
         this.emitActivity({ type: "success", label, message: "执行完成" })
         return stdout
       } catch (error) {
@@ -344,6 +349,43 @@ export class DeviceSession {
           : error
         this.emitActivity({ type: "error", label: "项目检测", message: detectedError.message })
         throw detectedError
+      }
+    })
+  }
+
+  executeRawBatch(task) {
+    return this.runExclusive(async () => {
+      this.rawActive = true
+      let enteredRaw = false
+      try {
+        await this.writeDirect(new Uint8Array([13, 3]))
+        await delay(80)
+        const bannerPromise = this.collectUntil(
+          (bytes) => endsWith(bytes, rawBanner),
+          6000,
+        )
+        await this.writeDirect(new Uint8Array([13, 1]))
+        await bannerPromise
+        enteredRaw = true
+
+        return await task(async (code, { label = "Raw REPL", displayCode = code } = {}) => {
+          this.emitActivity({ type: "command", label, content: redactSecrets(displayCode) })
+          try {
+            const output = await this.executeRawCode(code)
+            this.emitActivity({ type: "success", label, message: "执行完成" })
+            return output
+          } catch (error) {
+            this.emitActivity({ type: "error", label, message: error.message })
+            throw error
+          }
+        })
+      } finally {
+        if (enteredRaw && this.connected) {
+          await this.writeDirect(new Uint8Array([2])).catch(() => {})
+          await delay(20)
+          await this.writeDirect(new Uint8Array([4])).catch(() => {})
+        }
+        this.rawActive = false
       }
     })
   }

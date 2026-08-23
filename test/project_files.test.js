@@ -1,7 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { buildLocalProject } from "../src/services/project_files.js"
-import { readDirectoryFiles } from "../src/services/project_files.js"
+import * as projectFiles from "../src/services/project_files.js"
+
+const { buildLocalProject, readDirectoryFiles } = projectFiles
 
 function localFile(path, size) {
   return { name: path.split("/").at(-1), webkitRelativePath: path, size }
@@ -49,4 +50,37 @@ test("原生目录句柄递归读取文件并保留相对路径", async () => {
   const files = await readDirectoryFiles(root)
   assert.deepEqual(files.map((item) => item.relativePath), ["demo/main.py", "demo/lib/sensor.py"])
   assert.equal(files[1].file, libFile)
+})
+
+test("项目上传保留内部目录且不包含最外层项目目录", () => {
+  const main = localFile("demo/main.py", 120)
+  const library = localFile("demo/lib/a.py", 20)
+  const upload = projectFiles.buildProjectUpload(buildLocalProject([main, library]))
+
+  assert.deepEqual(upload.directories, ["/lib"])
+  assert.deepEqual(upload.files.map((item) => item.path), ["/lib/a.py", "/main.py"])
+  assert.equal(upload.files[1].file, main)
+})
+
+test("纯净上传仅在清空成功后执行增量上传", async () => {
+  const completed = []
+  const cleanResult = await projectFiles.runProjectUpload(
+    "clean",
+    async () => { completed.push("clear"); return true },
+    async () => { completed.push("upload") },
+  )
+  const failedResult = await projectFiles.runProjectUpload(
+    "clean",
+    async () => false,
+    async () => { throw new Error("清空失败后不应上传") },
+  )
+  await projectFiles.runProjectUpload(
+    "incremental",
+    async () => { throw new Error("增量上传不应清空设备") },
+    async () => { completed.push("incremental") },
+  )
+
+  assert.equal(cleanResult, true)
+  assert.equal(failedResult, false)
+  assert.deepEqual(completed, ["clear", "upload", "incremental"])
 })
