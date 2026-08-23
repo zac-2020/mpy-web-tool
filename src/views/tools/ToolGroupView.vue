@@ -143,14 +143,7 @@ onBeforeUnmount(() => {
       title="连接项目工具"
       :percentage="checkingProgress"
       :message="checkingProgress === 100 ? '连接成功，正在进入工具…' : '正在软复位设备并读取项目启动信息…'"
-    >
-      <el-descriptions v-if="checkingTool" :column="1" border size="small">
-        <el-descriptions-item label="项目工具">{{ checkingTool.name }}</el-descriptions-item>
-        <el-descriptions-item label="设备类型"><code>{{ checkingTool.deviceType }}</code></el-descriptions-item>
-        <el-descriptions-item label="通信协议"><code>{{ checkingTool.protocol }}</code></el-descriptions-item>
-        <el-descriptions-item label="检测字段"><code>{{ checkingTool.detectionField }}</code></el-descriptions-item>
-      </el-descriptions>
-    </OperationProgressDialog>
+    />
 
     <RouterView v-slot="{ Component }">
       <component

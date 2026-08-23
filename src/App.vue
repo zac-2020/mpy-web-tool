@@ -302,7 +302,7 @@ function loadScript(event) {
       </el-aside>
 
       <el-container class="main-workbench" direction="vertical">
-        <el-splitter layout="vertical">
+        <el-splitter :class="{ 'terminal-collapsed': !terminalExpanded }" layout="vertical">
           <el-splitter-panel :min="240">
             <el-main class="content">
               <RouterView v-slot="{ Component, route: activeRoute }">

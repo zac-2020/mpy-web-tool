@@ -86,6 +86,8 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .sidebar-hint { margin-top: auto; line-height: 1.55; }
 .main-workbench { flex: 1; }
 .content { min-width: 0; min-height: 0; height: 100%; flex: 1; padding: 0; overflow: hidden; background: #09101c; }
+.terminal-collapsed > .el-splitter-panel:first-child { flex-basis: calc(100% - 41px) !important; }
+.terminal-collapsed > .el-splitter-panel:last-child { flex-basis: 41px !important; }
 .dock-actions button, .script-runner button { min-height: 30px; padding: 5px 11px; color: #b9c8da; background: transparent; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
 .dock-actions button:hover, .script-runner button:hover { color: #effbff; background: #18253a; border-color: #30445f; }
 .dock-actions button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }

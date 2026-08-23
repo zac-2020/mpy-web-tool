@@ -524,15 +524,8 @@ onBeforeUnmount(() => disconnectLoader())
       :model-value="progressDialogVisible"
       :title="progressDialogTitle"
       :message="progressDialogMessage"
-      :percentage="operation === 'erase' ? 100 : progress"
-      :indeterminate="operation === 'erase'"
-    >
-      <el-descriptions :column="1" border size="small">
-        <el-descriptions-item label="设备">{{ chip || '正在识别设备' }}</el-descriptions-item>
-        <el-descriptions-item label="串口速度">{{ baudRate }}</el-descriptions-item>
-        <el-descriptions-item v-if="operation === 'flash'" label="固件镜像">{{ images.length }} 个 · {{ formatSize(totalImageSize) }}</el-descriptions-item>
-      </el-descriptions>
-    </OperationProgressDialog>
+      :percentage="operation === 'flash' ? progress : undefined"
+    />
 
   </WorkspacePage>
 </template>
