@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 import { RouterView, useRoute, useRouter } from "vue-router"
 import AppSidebar from "./components/AppSidebar.vue"
 import TerminalPanel from "./components/TerminalPanel.vue"
@@ -54,14 +54,6 @@ function navigateWorkspace(workspaceId) {
   if (!workspace) return
   router.push({ name: workspace.routeName })
 }
-
-watch(
-  () => route.meta.collapseTerminal,
-  (collapseTerminal) => {
-    if (collapseTerminal) terminalExpanded.value = false
-  },
-  { immediate: true },
-)
 
 function writeNotice(type, label, message) {
   terminal.value?.writeNotice({ type, label, message, timestamp: new Date() })

@@ -38,7 +38,7 @@ export const routes = [
   {
     path: "/tools/project",
     component: ToolGroupView,
-    meta: { workspace: "project-tools", toolGroup: "project", collapseTerminal: true },
+    meta: { workspace: "project-tools", toolGroup: "project" },
     children: toolChildren("project"),
   },
   {

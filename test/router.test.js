@@ -50,3 +50,10 @@ test("工具 URL 可解析到独立子路由并继承工具组元数据", () => 
     assert.equal(resolved.meta.workspace, `${tool.group}-tools`)
   }
 })
+
+test("页面导航不会要求自动收起设备终端", () => {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  for (const route of router.getRoutes()) {
+    assert.notEqual(route.meta.collapseTerminal, true, `${route.path} 不应自动收起设备终端`)
+  }
+})
