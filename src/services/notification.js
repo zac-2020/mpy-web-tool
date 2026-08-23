@@ -13,7 +13,8 @@ export function notify(type, message, title = defaultTitles[type]) {
     type,
     title,
     message: String(message || ""),
-    position: "top-right",
+    position: "bottom-right",
+    progress: true,
     duration: type === "error" ? 6000 : 4000,
   })
 }

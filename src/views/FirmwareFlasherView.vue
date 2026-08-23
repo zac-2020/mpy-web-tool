@@ -1,11 +1,16 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { ESPLoader, Transport } from "esptool-js"
 import OperationProgressDialog from "../components/OperationProgressDialog.vue"
 import WorkspacePage from "../components/WorkspacePage.vue"
-import { notifyError, notifyInfo, notifySuccess } from "../services/notification.js"
+import { notifyError, notifySuccess } from "../services/notification.js"
 
-defineProps({ connected: Boolean })
+const props = defineProps({
+  serialPortAvailable: Boolean,
+  serialPortSelectionId: { type: Number, default: 0 },
+  acquireSerialPort: { type: Function, required: true },
+  releaseSerialPort: { type: Function, required: true },
+})
 const emit = defineEmits(["activity"])
 
 function report(type, message = "", content = "") {
@@ -159,12 +164,20 @@ async function readDeviceInfo(description) {
   }
 }
 
-// 选择独立烧录串口，进入下载模式并读取设备信息。
+watch(
+  () => props.serialPortSelectionId,
+  () => {
+    chip.value = ""
+    deviceInfo.value = null
+  },
+)
+
+// 复用应用中已经选择的 Web Serial 设备并进入下载模式。
 async function openLoader() {
   if (loader) return true
-  report("command", "", "选择烧录设备并读取 ESP 芯片信息")
+  report("command", "", "连接当前设备并进入 ESP 下载模式")
   try {
-    const port = await navigator.serial.requestPort()
+    const port = await props.acquireSerialPort()
     transport = new Transport(port, false)
     const terminal = {
       clean() {},
@@ -172,43 +185,45 @@ async function openLoader() {
       writeLine(data) { report("output", "", `${data}\n`) },
     }
     loader = new ESPLoader({ transport, baudrate: baudRate.value, terminal, debugLogging: false })
-    chip.value = await loader.main()
-    deviceInfo.value = await readDeviceInfo(chip.value)
-    matchBoardToChip()
-    const successMessage = `已识别 ${chip.value}`
-    report("success", successMessage)
-    notifySuccess(successMessage, "烧录设备")
-    return true
+    return await loader.main()
   } catch (error) {
     report("error", error.message)
-    notifyError(error, "选择烧录设备失败")
+    notifyError(error, "打开烧录设备失败")
     await disconnectLoader()
     return false
   }
 }
 
-// 由用户从浏览器串口列表中选择烧录设备。
-async function connectLoader() {
-  operation.value = "connect"
-  try { await openLoader() } finally { operation.value = "" }
+async function inspectDevice() {
+  operation.value = "inspect"
+  report("command", "", "读取当前设备信息")
+  try {
+    const description = await openLoader()
+    if (!description) return
+    chip.value = description
+    deviceInfo.value = await readDeviceInfo(chip.value)
+    matchBoardToChip()
+    const successMessage = `已读取 ${chip.value} 的设备信息`
+    report("success", successMessage)
+    notifySuccess(successMessage, "设备信息")
+  } catch (error) {
+    report("error", error.message)
+    notifyError(error, "读取设备信息失败")
+  } finally {
+    await disconnectLoader()
+    operation.value = ""
+  }
 }
 
-// 释放烧录器占用的串口和连接状态。
+// 释放烧录器对串口的占用；保留最近一次识别出的设备信息供页面查看。
 async function disconnectLoader() {
-  await transport?.disconnect().catch(() => {})
-  transport = null
-  loader = null
-  chip.value = ""
-  deviceInfo.value = null
-}
-
-// 已建立的烧录连接无法在原地切换波特率；修改后释放串口，下次连接使用新速度。
-async function changeBaudRate(value) {
-  if (!loader) return
-  await disconnectLoader()
-  const infoMessage = `串口速度已改为 ${value}，请重新选择设备`
-  report("command", "", infoMessage)
-  notifyInfo(infoMessage, "串口速度")
+  try {
+    await transport?.disconnect().catch(() => {})
+  } finally {
+    transport = null
+    loader = null
+    props.releaseSerialPort()
+  }
 }
 
 // 擦除整片 Flash；二次确认由按钮外层 Popconfirm 统一处理。
@@ -223,7 +238,10 @@ async function eraseFlash() {
   } catch (error) {
     report("error", error.message)
     notifyError(error, "Flash 擦除失败")
-  } finally { operation.value = "" }
+  } finally {
+    await disconnectLoader()
+    operation.value = ""
+  }
 }
 
 // 按镜像列表和高级参数写入固件并进行校验；确认由 Popconfirm 处理。
@@ -248,11 +266,13 @@ async function flashFirmware() {
     const successMessage = "固件烧录和校验完成，设备已硬复位"
     report("success", successMessage)
     notifySuccess(successMessage, "固件烧录")
-    await disconnectLoader()
   } catch (error) {
     report("error", error.message)
     notifyError(error, "固件烧录失败")
-  } finally { operation.value = "" }
+  } finally {
+    await disconnectLoader()
+    operation.value = ""
+  }
 }
 
 onBeforeUnmount(() => disconnectLoader())
@@ -263,13 +283,13 @@ onBeforeUnmount(() => disconnectLoader())
     <template #actions>
       <el-space wrap>
         <el-button
-          :type="chip ? (chipMatchesBoard ? 'success' : 'warning') : 'primary'"
-          :plain="!!chip"
-          :disabled="connected || !supported || busy"
-          :loading="operation === 'connect'"
-          @click="chip ? disconnectLoader() : connectLoader()"
+          type="primary"
+          plain
+          :disabled="!serialPortAvailable || !supported || busy"
+          :loading="operation === 'inspect'"
+          @click="inspectDevice"
         >
-          {{ chip ? '释放串口' : '选择设备' }}
+          读取设备信息
         </el-button>
         <el-popconfirm
           title="将擦除设备整片 Flash，原有固件和文件均无法恢复。确认继续？"
@@ -280,7 +300,7 @@ onBeforeUnmount(() => disconnectLoader())
           @confirm="eraseFlash"
         >
           <template #reference>
-            <el-button type="danger" plain :disabled="connected || !supported || busy" :loading="operation === 'erase'">
+            <el-button type="danger" plain :disabled="!serialPortAvailable || !supported || busy" :loading="operation === 'erase'">
               擦除 Flash
             </el-button>
           </template>
@@ -294,7 +314,7 @@ onBeforeUnmount(() => disconnectLoader())
           @confirm="flashFirmware"
         >
           <template #reference>
-            <el-button type="primary" :disabled="connected || !supported || !!imageError || busy" :loading="operation === 'flash'">
+            <el-button type="primary" :disabled="!serialPortAvailable || !supported || !!imageError || busy" :loading="operation === 'flash'">
               烧录固件
             </el-button>
           </template>
@@ -303,8 +323,14 @@ onBeforeUnmount(() => disconnectLoader())
     </template>
 
     <div class="flash-content">
-      <el-alert v-if="connected" title="烧录器需要独占串口，请先断开顶部的 REPL 连接。" type="warning" show-icon :closable="false" />
-      <el-alert v-else-if="!supported" title="当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge。" type="error" show-icon :closable="false" />
+      <el-alert v-if="!supported" title="当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge。" type="error" show-icon :closable="false" />
+      <el-alert
+        v-else-if="!serialPortAvailable"
+        title="请先在左侧选择 Web Serial 设备；读取、擦除和烧录都会复用该串口。"
+        type="info"
+        show-icon
+        :closable="false"
+      />
       <el-alert
         v-if="chip && !chipMatchesBoard"
         :title="`识别到 ${chip}，与所选 ${selectedBoard.name} 不一致`"
@@ -317,14 +343,14 @@ onBeforeUnmount(() => disconnectLoader())
         <el-col :xs="24" :md="7" class="flash-column">
           <el-card class="flash-card" shadow="never" body-class="flash-card-body">
           <template #header>
-            <div class="card-title"><strong>芯片与官方固件</strong><span>选择后自动读取并匹配</span></div>
+            <div class="card-title"><strong>芯片与官方固件</strong><span>读取后自动匹配</span></div>
           </template>
 
           <el-row :gutter="12" align="middle" class="chip-summary">
             <el-col :span="5"><div class="chip-mark">ESP</div></el-col>
             <el-col :span="19" class="chip-summary-copy">
-              <strong>{{ chip || '尚未选择设备' }}</strong>
-              <span>{{ deviceInfo ? '设备信息读取完成' : '从浏览器串口列表选择待烧录设备' }}</span>
+              <strong>{{ chip || (serialPortAvailable ? '当前设备待识别' : '尚未选择设备') }}</strong>
+              <span>{{ deviceInfo ? '设备信息读取完成' : '点击“读取设备信息”获取芯片详情' }}</span>
             </el-col>
           </el-row>
 
@@ -414,7 +440,7 @@ onBeforeUnmount(() => disconnectLoader())
 
             <el-form label-position="left" label-width="88px" class="flash-settings-form">
               <el-form-item label="串口速度">
-                <el-select v-model="baudRate" :disabled="busy" @change="changeBaudRate">
+                <el-select v-model="baudRate" :disabled="busy">
                   <el-option label="115200（兼容性好）" :value="115200" />
                   <el-option label="460800（推荐）" :value="460800" />
                   <el-option label="921600（高速）" :value="921600" />

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { RouterLink, RouterView, useRoute } from "vue-router"
+import { RouterView, useRoute, useRouter } from "vue-router"
+import AppSidebar from "./components/AppSidebar.vue"
 import TerminalPanel from "./components/TerminalPanel.vue"
 import { releaseNotes } from "./release_notes.js"
 import { DeviceSession } from "./services/device_session.js"
@@ -11,9 +12,15 @@ import { WebReplTransport } from "./transports/webrepl.js"
 
 const session = new DeviceSession()
 const route = useRoute()
+const router = useRouter()
 const terminal = ref(null)
 const connected = ref(false)
 const connecting = ref(false)
+const selectingDevice = ref(false)
+const flashing = ref(false)
+const serialPortSelected = ref(false)
+const serialPortInfo = ref(null)
+const serialPortSelectionId = ref(0)
 const transportType = ref("serial")
 const baudRate = ref(115200)
 const webreplAddress = ref("192.168.4.1")
@@ -27,9 +34,13 @@ const deviceFiles = ref([])
 const selectedDeviceFile = ref("")
 const loadingDeviceFiles = ref(false)
 const showReleaseNotes = ref(false)
+const mobileSidebarVisible = ref(false)
 const appVersion = __APP_VERSION__
+let selectedSerialPort = null
 
 const transportLabel = computed(() => transportType.value === "serial" ? "USB 串口" : "WebREPL")
+const activeWorkspace = computed(() => route.meta.workspace || "device-files")
+const flashPortAvailable = computed(() => transportType.value === "serial" && serialPortSelected.value)
 const workspaces = [
   { id: "device-files", label: "设备文件管理", routeName: "device-files" },
   { id: "firmware", label: "固件烧录", routeName: "firmware" },
@@ -37,6 +48,13 @@ const workspaces = [
   { id: "debug-tools", label: "调试工具", routeName: "debug-tools" },
 ]
 const unsubscribers = []
+
+function navigateWorkspace(workspaceId) {
+  const workspace = workspaces.find((item) => item.id === workspaceId)
+  if (!workspace) return
+  mobileSidebarVisible.value = false
+  router.push({ name: workspace.routeName })
+}
 
 watch(
   () => route.meta.collapseTerminal,
@@ -77,15 +95,24 @@ onBeforeUnmount(() => {
 })
 
 async function connect() {
+  if (flashing.value) return
+  if (transportType.value === "serial" && !selectedSerialPort) {
+    notifyError("请先选择设备，再连接串口", "尚未选择设备")
+    return
+  }
   connecting.value = true
   try {
     const transport = transportType.value === "serial"
       ? new WebSerialTransport()
       : new WebReplTransport()
     const options = transportType.value === "serial"
-      ? { baudRate: baudRate.value }
+      ? { baudRate: baudRate.value, port: selectedSerialPort }
       : { url: webreplAddress.value, password: webreplPassword.value }
     await session.connect(transport, options)
+    if (transportType.value === "serial") {
+      selectedSerialPort = transport.port
+      serialPortSelected.value = true
+    }
     connected.value = true
     terminalExpanded.value = true
     writeNotice("success", "连接", `${transportLabel.value}已连接`)
@@ -109,6 +136,55 @@ async function disconnect() {
   } catch (error) {
     notifyError(error, "断开设备失败")
   }
+}
+
+async function selectSerialDevice() {
+  if (flashing.value || connecting.value || selectingDevice.value) return
+  selectingDevice.value = true
+  try {
+    const port = await WebSerialTransport.selectPort()
+    if (connected.value) {
+      await session.disconnect()
+      connected.value = false
+      deviceFiles.value = []
+      selectedDeviceFile.value = ""
+    }
+    transportType.value = "serial"
+    selectedSerialPort = port
+    serialPortSelected.value = true
+    serialPortInfo.value = WebSerialTransport.describePort(port)
+    serialPortSelectionId.value += 1
+    writeNotice("success", "设备选择", "已选择 Web Serial 设备")
+    notifySuccess("设备已选择，可以连接或直接执行固件操作", "设备选择")
+  } catch (error) {
+    notifyError(error, "选择设备失败")
+  } finally {
+    selectingDevice.value = false
+  }
+}
+
+async function acquireFlashPort() {
+  if (transportType.value !== "serial") throw new Error("当前连接方式是 WebREPL，请先在左侧切换为 Web Serial")
+  if (!selectedSerialPort) throw new Error("尚未选择 USB 串口，请先在左侧选择并连接设备")
+  if (flashing.value) throw new Error("设备正在执行固件操作")
+  flashing.value = true
+  try {
+    if (connected.value) {
+      writeNotice("command", "固件烧录", "正在释放 REPL 串口并切换到烧录模式")
+      await session.disconnect()
+      connected.value = false
+      deviceFiles.value = []
+      selectedDeviceFile.value = ""
+    }
+    return selectedSerialPort
+  } catch (error) {
+    flashing.value = false
+    throw error
+  }
+}
+
+function releaseFlashPort() {
+  flashing.value = false
 }
 
 async function sendTerminal(data) {
@@ -196,8 +272,8 @@ function loadScript(event) {
 </script>
 
 <template>
-  <div class="app-shell">
-    <header class="topbar">
+  <el-container class="app-shell" direction="vertical">
+    <el-header class="topbar" height="52px">
       <div class="brand">
         <span class="brand-mark">µ</span>
         <div class="brand-copy">
@@ -210,73 +286,59 @@ function loadScript(event) {
           <small>烧录 · 文件 · 调试 · REPL</small>
         </div>
       </div>
+      <el-space>
+        <el-tag class="mobile-device-indicator" :type="connected ? 'success' : 'info'" size="small" effect="plain">
+          {{ connected ? '设备在线' : '设备离线' }}
+        </el-tag>
+        <el-button class="mobile-sidebar-trigger" @click="mobileSidebarVisible = true">设备与导航</el-button>
+      </el-space>
+    </el-header>
 
-      <div class="connection-controls">
-        <el-select v-model="transportType" :disabled="connected || connecting" style="width: 130px">
-          <el-option label="Web Serial" value="serial" />
-          <el-option label="WebREPL" value="webrepl" />
-        </el-select>
-        <template v-if="transportType === 'serial'">
-          <el-select v-model="baudRate" :disabled="connected || connecting" style="width: 120px">
-            <el-option label="9600" :value="9600" />
-            <el-option label="115200" :value="115200" />
-            <el-option label="460800" :value="460800" />
-          </el-select>
-        </template>
-        <template v-else>
-          <el-input v-model="webreplAddress" :disabled="connected || connecting" placeholder="192.168.1.100 或 ws://…" style="width: 220px" />
-          <el-input v-model="webreplPassword" :disabled="connected || connecting" type="password" show-password placeholder="WebREPL 密码" style="width: 170px" />
-        </template>
-        <el-button v-if="!connected" type="primary" :loading="connecting" @click="connect">连接设备</el-button>
-        <el-button v-else type="danger" plain @click="disconnect">断开连接</el-button>
-      </div>
-    </header>
-
-    <div class="statusbar">
-      <el-tag :type="connected ? 'success' : 'info'" size="small" effect="dark">{{ connected ? '在线' : '离线' }}</el-tag>
-      <span>{{ connecting ? `正在连接${transportLabel}…` : (connected ? `${transportLabel}已连接` : '未连接设备') }}</span>
-      <span class="compatibility" v-if="transportType === 'serial' && !WebSerialTransport.isSupported()">当前浏览器不支持 Web Serial</span>
-    </div>
-
-    <nav class="workspace-nav" aria-label="工作区">
-      <div class="workspace-tabs">
-        <RouterLink
-          v-for="workspace in workspaces"
-          :key="workspace.id"
-          :to="{ name: workspace.routeName }"
-          custom
-          v-slot="{ navigate }"
-        >
-          <button
-            type="button"
-            :class="['workspace-tab', { active: route.meta.workspace === workspace.id }]"
-            @click="navigate"
-          >
-            {{ workspace.label }}
-          </button>
-        </RouterLink>
-      </div>
-      <span class="workspace-hint">工具命令和设备输出会同步显示在下方终端</span>
-    </nav>
-
-    <main class="content">
-      <RouterView v-slot="{ Component, route: activeRoute }">
-        <component
-          :is="Component"
-          v-if="activeRoute.meta.workspace === 'firmware'"
+    <el-container class="app-body">
+      <el-aside class="device-sidebar desktop-device-sidebar" width="248px">
+        <AppSidebar
+          v-model:transport-type="transportType"
+          v-model:baud-rate="baudRate"
+          v-model:webrepl-address="webreplAddress"
+          v-model:webrepl-password="webreplPassword"
           :connected="connected"
-          @activity="terminal?.writeNotice($event)"
+          :connecting="connecting"
+          :selecting-device="selectingDevice"
+          :flashing="flashing"
+          :serial-port-selected="serialPortSelected"
+          :serial-port-info="serialPortInfo"
+          :web-serial-supported="WebSerialTransport.isSupported()"
+          :active-workspace="activeWorkspace"
+          :workspaces="workspaces"
+          @connect="connect"
+          @disconnect="disconnect"
+          @select-device="selectSerialDevice"
+          @navigate="navigateWorkspace"
         />
-        <component
-          :is="Component"
-          v-else
-          :session="session"
-          :connected="connected"
-        />
-      </RouterView>
-    </main>
+      </el-aside>
 
-    <section :class="['terminal-dock', { collapsed: !terminalExpanded }]">
+      <el-container class="main-workbench" direction="vertical">
+        <el-main class="content">
+          <RouterView v-slot="{ Component, route: activeRoute }">
+            <component
+              :is="Component"
+              v-if="activeRoute.meta.workspace === 'firmware'"
+              :serial-port-available="flashPortAvailable"
+              :serial-port-selection-id="serialPortSelectionId"
+              :acquire-serial-port="acquireFlashPort"
+              :release-serial-port="releaseFlashPort"
+              @activity="terminal?.writeNotice($event)"
+            />
+            <component
+              :is="Component"
+              v-else
+              :session="session"
+              :connected="connected"
+            />
+          </RouterView>
+        </el-main>
+
+        <section :class="['terminal-dock', { collapsed: !terminalExpanded }]">
       <header class="terminal-dock-header" @dblclick="terminalExpanded = !terminalExpanded">
         <div class="terminal-title">
           <span :class="['status-dot', { online: connected }]"></span>
@@ -344,7 +406,37 @@ function loadScript(event) {
           </aside>
         </el-col>
       </el-row>
-    </section>
+        </section>
+      </el-container>
+    </el-container>
+
+    <el-drawer
+      v-model="mobileSidebarVisible"
+      title="设备与工作区"
+      direction="ltr"
+      size="min(310px, 88vw)"
+      class="mobile-sidebar-drawer"
+    >
+      <AppSidebar
+        v-model:transport-type="transportType"
+        v-model:baud-rate="baudRate"
+        v-model:webrepl-address="webreplAddress"
+        v-model:webrepl-password="webreplPassword"
+        :connected="connected"
+        :connecting="connecting"
+        :selecting-device="selectingDevice"
+        :flashing="flashing"
+        :serial-port-selected="serialPortSelected"
+        :serial-port-info="serialPortInfo"
+        :web-serial-supported="WebSerialTransport.isSupported()"
+        :active-workspace="activeWorkspace"
+        :workspaces="workspaces"
+        @connect="connect"
+        @disconnect="disconnect"
+        @select-device="selectSerialDevice"
+        @navigate="navigateWorkspace"
+      />
+    </el-drawer>
 
     <el-dialog
       v-model="showReleaseNotes"
@@ -377,5 +469,5 @@ function loadScript(event) {
         </div>
       </template>
     </el-dialog>
-  </div>
+  </el-container>
 </template>

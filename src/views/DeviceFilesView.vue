@@ -125,104 +125,148 @@ async function loadDeviceNode(node, resolve) {
 </script>
 
 <template>
-  <WorkspacePage title="设备文件管理" description="对照本地项目与设备目录，为后续上传和智能同步做好准备。">
-    <template #actions>
-      <div class="project-actions">
-        <input
-          ref="folderInput"
-          class="hidden-input"
-          type="file"
-          webkitdirectory
-          directory
-          multiple
-          @change="openLocalFolder"
-        />
-        <el-space wrap>
-          <el-button type="primary" @click="chooseLocalFolder">打开本地文件夹</el-button>
-          <el-button :disabled="!connected || clearingDeviceFiles" @click="refreshDeviceTree">
-            {{ deviceTreeEnabled ? '刷新设备文件' : '读取设备文件' }}
-          </el-button>
-          <el-popconfirm
-            title="将删除设备内除 /boot.py 外的所有文件和目录，且无法恢复。确认继续？"
-            confirm-button-text="确认清空"
-            confirm-button-type="danger"
-            cancel-button-text="取消"
-            width="320"
-            @confirm="clearDeviceFiles"
-          >
-            <template #reference>
-              <el-button type="danger" plain :disabled="!connected || deviceTreeLoading" :loading="clearingDeviceFiles">
-                清空设备文件
-              </el-button>
-            </template>
-          </el-popconfirm>
-        </el-space>
-      </div>
-    </template>
+  <WorkspacePage title="设备文件管理" description="在同一个工作区对照本地项目与 MicroPython 设备目录。">
+    <input
+      ref="folderInput"
+      class="hidden-input"
+      type="file"
+      webkitdirectory
+      directory
+      multiple
+      @change="openLocalFolder"
+    />
 
     <el-row :gutter="12" class="project-grid">
       <el-col :xs="24" :sm="12" class="project-column">
         <el-card class="project-pane" shadow="never" body-class="project-pane-body">
-        <template #header>
-          <div class="card-title">
-            <strong>本地文件夹</strong>
-            <span v-if="localProject.fileCount">
-              {{ localProject.fileCount }} 个文件 · {{ formatSize(localProject.totalSize) }}
-            </span>
-          </div>
-        </template>
-        <el-empty v-if="!localProject.fileCount" description="点击上方按钮打开本地项目文件夹" />
-        <el-tree
-          v-else
-          :data="localProject.tree"
-          node-key="id"
-          :default-expanded-keys="localProject.tree.map((node) => node.id)"
-          :expand-on-click-node="false"
-          class="project-tree"
-        >
-          <template #default="{ data }">
-            <span class="project-tree-node">
-              <span class="project-tree-name"><i>{{ data.type === 'dir' ? '📁' : '📄' }}</i>{{ data.label }}</span>
-              <small v-if="data.type === 'file'">{{ formatSize(data.size) }}</small>
-            </span>
+          <template #header>
+            <el-row :gutter="8" class="project-pane-heading">
+              <el-col :span="24">
+                <el-space wrap>
+                  <strong>{{ localProject.fileCount ? localProject.name : '本地项目' }}</strong>
+                  <el-tag :type="localProject.fileCount ? 'primary' : 'info'" size="small" effect="plain">
+                    {{ localProject.fileCount ? '已打开' : '未打开' }}
+                  </el-tag>
+                </el-space>
+              </el-col>
+              <el-col :span="24">
+                <el-row :gutter="8" align="middle" justify="space-between" class="project-pane-toolbar">
+                  <el-col :xs="24" :sm="13">
+                    <el-text v-if="localProject.fileCount" type="info" size="small">
+                      {{ localProject.fileCount }} 个文件 · {{ formatSize(localProject.totalSize) }}
+                    </el-text>
+                    <el-text v-else type="info" size="small">选择一个本地项目目录作为工作区</el-text>
+                  </el-col>
+                  <el-col :xs="24" :sm="11" class="project-pane-actions">
+                    <el-button type="primary" plain @click="chooseLocalFolder">
+                      {{ localProject.fileCount ? '重新选择' : '打开文件夹' }}
+                    </el-button>
+                  </el-col>
+                </el-row>
+              </el-col>
+            </el-row>
           </template>
-        </el-tree>
+
+          <el-empty v-if="!localProject.fileCount" description="尚未打开本地项目文件夹" />
+          <el-tree
+            v-else
+            :data="localProject.tree"
+            node-key="id"
+            :default-expanded-keys="localProject.tree.map((node) => node.id)"
+            :expand-on-click-node="false"
+            class="project-tree"
+          >
+            <template #default="{ data }">
+              <span class="project-tree-node">
+                <span class="project-tree-name"><i>{{ data.type === 'dir' ? '📁' : '📄' }}</i>{{ data.label }}</span>
+                <small v-if="data.type === 'file'">{{ formatSize(data.size) }}</small>
+              </span>
+            </template>
+          </el-tree>
         </el-card>
       </el-col>
 
       <el-col :xs="24" :sm="12" class="project-column">
         <el-card class="project-pane" shadow="never" body-class="project-pane-body">
-        <template #header>
-          <div class="card-title">
-            <strong>设备文件</strong>
-            <span>{{ !connected ? '设备未连接' : (deviceTreeEnabled ? '按目录展开读取' : '等待手动读取') }}</span>
-          </div>
-        </template>
-        <el-empty v-if="!connected" description="连接设备后显示设备目录" />
-        <el-empty v-else-if="!deviceTreeEnabled" description="点击上方按钮读取设备文件">
-          <el-text type="warning">读取文件会中断设备当前运行的代码并进入 Raw REPL</el-text>
-        </el-empty>
-        <el-tree
-          v-else
-          :key="deviceTreeKey"
-          lazy
-          :load="loadDeviceNode"
-          :props="deviceTreeProps"
-          :empty-text="deviceTreeLoading ? '正在读取设备文件…' : (deviceTreeError || '设备中没有文件')"
-          node-key="id"
-          :expand-on-click-node="false"
-          class="project-tree"
-        >
-          <template #default="{ data }">
-            <span class="project-tree-node">
-              <span class="project-tree-name"><i>{{ data.type === 'dir' ? '📁' : '📄' }}</i>{{ data.label }}</span>
-              <small v-if="data.type === 'file'">{{ formatSize(data.size) }}</small>
-            </span>
+          <template #header>
+            <el-row :gutter="8" class="project-pane-heading">
+              <el-col :span="24">
+                <el-space wrap>
+                  <strong>MicroPython 设备</strong>
+                  <el-tag :type="connected ? 'success' : 'info'" size="small" effect="plain">
+                    {{ connected ? '已连接' : '未连接' }}
+                  </el-tag>
+                  <el-tag v-if="connected" :type="deviceTreeEnabled ? 'primary' : 'info'" size="small" effect="plain">
+                    {{ deviceTreeEnabled ? '目录已读取' : '等待读取' }}
+                  </el-tag>
+                </el-space>
+              </el-col>
+              <el-col :span="24">
+                <el-row :gutter="8" align="middle" justify="space-between" class="project-pane-toolbar">
+                  <el-col :xs="24" :sm="9">
+                    <el-text type="info" size="small">
+                      {{ connected ? '设备根目录 /' : '请先在页面顶部连接设备' }}
+                    </el-text>
+                  </el-col>
+                  <el-col :xs="24" :sm="15" class="project-pane-actions">
+                    <el-space wrap>
+                      <el-button
+                        type="primary"
+                        plain
+                        :disabled="!connected || clearingDeviceFiles"
+                        :loading="deviceTreeLoading"
+                        @click="refreshDeviceTree"
+                      >
+                        {{ deviceTreeEnabled ? '刷新' : '读取文件' }}
+                      </el-button>
+                      <el-popconfirm
+                        title="将删除设备内除 /boot.py 外的所有文件和目录，且无法恢复。确认继续？"
+                        confirm-button-text="确认清空"
+                        confirm-button-type="danger"
+                        cancel-button-text="取消"
+                        width="320"
+                        @confirm="clearDeviceFiles"
+                      >
+                        <template #reference>
+                          <el-button
+                            type="danger"
+                            link
+                            :disabled="!connected || deviceTreeLoading"
+                            :loading="clearingDeviceFiles"
+                          >
+                            清空设备
+                          </el-button>
+                        </template>
+                      </el-popconfirm>
+                    </el-space>
+                  </el-col>
+                </el-row>
+              </el-col>
+            </el-row>
           </template>
-        </el-tree>
+
+          <el-empty v-if="!connected" description="连接设备后可读取设备目录" />
+          <el-empty v-else-if="!deviceTreeEnabled" description="尚未读取设备文件" />
+          <el-tree
+            v-else
+            :key="deviceTreeKey"
+            lazy
+            :load="loadDeviceNode"
+            :props="deviceTreeProps"
+            :empty-text="deviceTreeLoading ? '正在读取设备文件…' : (deviceTreeError || '设备中没有文件')"
+            node-key="id"
+            :expand-on-click-node="false"
+            class="project-tree"
+          >
+            <template #default="{ data }">
+              <span class="project-tree-node">
+                <span class="project-tree-name"><i>{{ data.type === 'dir' ? '📁' : '📄' }}</i>{{ data.label }}</span>
+                <small v-if="data.type === 'file'">{{ formatSize(data.size) }}</small>
+              </span>
+            </template>
+          </el-tree>
         </el-card>
       </el-col>
     </el-row>
-
   </WorkspacePage>
 </template>

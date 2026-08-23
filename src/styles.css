@@ -34,10 +34,10 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .card-title span { color: var(--muted); font-size: 12px; }
 .panel-alert { margin-top: 12px; }
 
-.app-shell { display: flex; width: 100%; height: 100%; flex-direction: column; overflow: hidden; }
-.topbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 12px 18px; background: rgba(13, 20, 33, .94); border-bottom: 1px solid var(--border); backdrop-filter: blur(12px); }
+.app-shell { width: 100%; height: 100%; overflow: hidden; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 14px; background: rgba(13, 20, 33, .96); border-bottom: 1px solid var(--border); backdrop-filter: blur(12px); }
 .brand { display: flex; align-items: center; gap: 11px; white-space: nowrap; }
-.brand-mark { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 11px; color: #06212a; background: linear-gradient(145deg, #67e8f9, #06b6d4); box-shadow: 0 0 22px rgba(34, 211, 238, .2); font: 800 27px Georgia; }
+.brand-mark { display: flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 10px; color: #06212a; background: linear-gradient(145deg, #67e8f9, #06b6d4); box-shadow: 0 0 22px rgba(34, 211, 238, .2); font: 800 25px Georgia; }
 .brand strong, .brand small { display: block; }
 .brand strong { font-size: 16px; letter-spacing: .2px; }
 .brand small { color: var(--muted); margin-top: 3px; font-size: 12px; }
@@ -63,16 +63,35 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .release-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .release-dialog-footer > span { color: var(--muted); font-size: 12px; }
 
-.connection-controls { display: flex; min-width: 0; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.statusbar { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 5px 20px; color: var(--muted); background: #0a111d; font-size: 13px; }
-.compatibility { color: #fca5a5; margin-left: auto; }
-.workspace-nav { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 16px; background: #0d1421; border-bottom: 1px solid var(--border); }
-.workspace-tabs { display: flex; gap: 4px; }
-.workspace-tab, .dock-actions button, .script-runner button { min-height: 30px; padding: 5px 11px; color: #b9c8da; background: transparent; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
-.workspace-tab:hover, .dock-actions button:hover, .script-runner button:hover { color: #effbff; background: #18253a; border-color: #30445f; }
-.workspace-tab.active, .dock-actions button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }
-.workspace-hint { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.content { min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #09101c; }
+.app-body, .main-workbench { min-width: 0; min-height: 0; }
+.app-body { flex: 1; }
+.device-sidebar { min-width: 0; overflow: hidden; background: #0b1421; border-right: 1px solid var(--border); }
+.app-sidebar-content { display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; gap: 14px; padding: 12px; overflow: auto; }
+.sidebar-device-card { flex: none; }
+.sidebar-device-card > .el-card__header { padding: 11px 12px; }
+.sidebar-device-card > .el-card__body { padding: 12px; }
+.sidebar-device-status { text-align: right; }
+.sidebar-connection-form .el-form-item { margin-bottom: 12px; }
+.sidebar-connection-form .el-select { width: 100%; }
+.sidebar-device-card .el-alert { margin-bottom: 12px; }
+.sidebar-device-info { margin-bottom: 10px; }
+.sidebar-connect-button { width: 100%; margin-left: 0 !important; }
+.sidebar-connect-button + .sidebar-connect-button { margin-top: 8px; }
+.sidebar-navigation { min-width: 0; }
+.sidebar-section-title { display: block; margin: 0 10px 6px; }
+.sidebar-menu { border-right: 0; background: transparent; }
+.sidebar-menu .el-menu-item { height: 42px; margin-bottom: 3px; border: 1px solid transparent; border-radius: 7px; }
+.sidebar-menu .el-menu-item:hover { background: #17243a; }
+.sidebar-menu .el-menu-item.is-active { color: #a5f3fc; background: #103044; border-color: #14778e; }
+.sidebar-hint { margin-top: auto; line-height: 1.55; }
+.main-workbench { flex: 1; }
+.content { min-width: 0; min-height: 0; flex: 1; padding: 0; overflow: hidden; background: #09101c; }
+.mobile-sidebar-trigger, .mobile-device-indicator { display: none; }
+.mobile-sidebar-drawer .el-drawer__body { padding: 0; overflow: hidden; }
+
+.dock-actions button, .script-runner button { min-height: 30px; padding: 5px 11px; color: #b9c8da; background: transparent; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
+.dock-actions button:hover, .script-runner button:hover { color: #effbff; background: #18253a; border-color: #30445f; }
+.dock-actions button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }
 
 .terminal-dock { height: clamp(240px, 36vh, 410px); min-height: 0; background: #09101c; border-top: 1px solid #30425a; transition: height .18s ease; }
 .terminal-dock.collapsed { height: 41px; }
@@ -119,11 +138,13 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .workspace-toolbar { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 8px; }
 .path-tag { min-width: 120px; max-width: min(360px, 100%); justify-content: flex-start; overflow: hidden; }
 .path-tag code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-actions { text-align: right; }
 .project-grid { height: 100%; min-width: 0; min-height: 0; row-gap: 12px; }
 .project-column { min-width: 0; min-height: 0; height: 100%; }
 .project-pane { display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; }
+.project-pane > .el-card__header { padding: 12px 14px; }
 .project-pane > .el-card__body { min-height: 0; flex: 1; }
+.project-pane-heading, .project-pane-toolbar { row-gap: 8px; }
+.project-pane-actions { text-align: right; }
 .project-pane-body { min-height: 0; padding: 8px; overflow: auto; }
 .project-pane-body > .el-empty { height: 100%; min-height: 0; padding: 12px; }
 .project-pane-body > .el-empty .el-empty__image { width: 88px; }
@@ -209,9 +230,8 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 }
 
 @media (max-width: 980px) {
-  .topbar { align-items: flex-start; flex-direction: column; }
-  .connection-controls { width: 100%; justify-content: flex-start; }
-  .workspace-hint { display: none; }
+  .desktop-device-sidebar { display: none; }
+  .mobile-sidebar-trigger, .mobile-device-indicator { display: inline-flex; }
   .terminal-pane { height: 56%; }
   .runner-pane { height: 44%; }
   .script-runner { border-top: 1px solid var(--border); border-left: 0; }
@@ -224,6 +244,7 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
   .workspace-page-actions { text-align: left; }
   .project-grid { min-height: 612px; }
   .project-column { height: 300px; }
+  .project-pane-actions { text-align: left; }
 }
 
 @media (max-width: 991px) {
@@ -236,11 +257,11 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 }
 
 @media (max-width: 640px) {
-  .topbar, .statusbar, .workspace-nav { padding-left: 10px; padding-right: 10px; }
+  .topbar { padding-left: 10px; padding-right: 10px; }
+  .brand-copy small, .mobile-device-indicator { display: none; }
+  .brand strong { font-size: 14px; }
+  .brand-mark { width: 34px; height: 34px; }
   .official-firmware { align-items: stretch; flex-direction: column; }
-  .connection-controls > * { max-width: 100%; }
-  .workspace-tabs { width: 100%; }
-  .workspace-tab { flex: 1; padding-inline: 6px; }
   .terminal-title { display: none; }
   .dock-actions { width: 100%; justify-content: space-between; }
   .dock-actions button { padding-inline: 6px; }

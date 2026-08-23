@@ -16,12 +16,31 @@ export class WebSerialTransport {
     return "serial" in navigator
   }
 
-  async connect({ baudRate = 115200 } = {}) {
+  static async selectPort() {
+    if (!WebSerialTransport.isSupported()) {
+      throw new Error("当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge")
+    }
+    return navigator.serial.requestPort()
+  }
+
+  static describePort(port) {
+    const info = port.getInfo()
+    const formatId = (value) => value === undefined
+      ? "-"
+      : `0x${value.toString(16).padStart(4, "0").toUpperCase()}`
+    return {
+      name: info.usbVendorId === undefined && info.usbProductId === undefined ? "串口设备" : "USB 串口设备",
+      vendorId: formatId(info.usbVendorId),
+      productId: formatId(info.usbProductId),
+    }
+  }
+
+  async connect({ baudRate = 115200, port = null } = {}) {
     if (!WebSerialTransport.isSupported()) {
       throw new Error("当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge")
     }
     this.closing = false
-    this.port = await navigator.serial.requestPort()
+    this.port = port || await WebSerialTransport.selectPort()
     try {
       await this.port.open({ baudRate, dataBits: 8, stopBits: 1, parity: "none" })
       try {
