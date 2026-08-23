@@ -10,4 +10,5 @@ test("随机进度持续前进且不会超过 95%", () => {
 
 test("烧录进度使用 esptool 回调提供的传输总量", () => {
   assert.equal(progress.flashWriteProgress(200, 400), 50)
+  assert.equal(progress.flashWriteProgress(2, 3), 66)
 })

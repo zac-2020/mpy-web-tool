@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { ESPLoader, Transport } from "esptool-js"
 import OperationProgressDialog from "../components/OperationProgressDialog.vue"
+import { flashWriteProgress } from "../components/operation_progress.js"
 import WorkspacePage from "../components/WorkspacePage.vue"
 import { notifyError, notifySuccess } from "../services/notification.js"
 
@@ -253,13 +254,11 @@ async function flashFirmware() {
   report("command", "", `烧录 ${selectedBoard.value.name}\n${summary}`)
   try {
     if (!await openLoader()) return
-    const totalSize = images.value.reduce((total, image) => total + image.data.length, 0)
-    const completedSizes = images.value.map((_image, index) => images.value.slice(0, index).reduce((total, image) => total + image.data.length, 0))
     await loader.writeFlash({
       fileArray: images.value.map((image) => ({ data: image.data, address: Number.parseInt(image.address, 16) })),
       flashMode: flashMode.value, flashFreq: flashFrequency.value, flashSize: flashSize.value,
       eraseAll: eraseAll.value, compress: compress.value,
-      reportProgress(fileIndex, written) { progress.value = Math.round((completedSizes[fileIndex] + written) * 100 / totalSize) },
+      reportProgress(_fileIndex, written, total) { progress.value = flashWriteProgress(written, total) },
     })
     await loader.after("hard_reset")
     progress.value = 100
