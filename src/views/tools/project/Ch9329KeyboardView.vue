@@ -144,7 +144,7 @@ function actionSummary(action) {
       </el-card>
 
       <el-row :gutter="12" class="keyboard-layout">
-        <el-col :xs="24" :lg="5" class="profile-column">
+        <el-col :span="5" class="profile-column">
         <el-card class="profile-list" shadow="never">
           <template #header><div class="card-title"><strong>设备预设</strong><el-tag size="small" type="info">{{ profiles.length }}</el-tag></div></template>
           <el-space direction="vertical" alignment="stretch" fill class="profile-options">
@@ -176,14 +176,14 @@ function actionSummary(action) {
         </el-card>
         </el-col>
 
-        <el-col v-if="profile" :xs="24" :lg="19" class="profile-editor-column">
+        <el-col v-if="profile" :span="19" class="profile-editor-column">
         <main class="profile-editor">
           <el-card class="profile-heading" shadow="never">
             <el-form label-position="top">
               <el-row :gutter="14" align="bottom" class="profile-form-row">
-              <el-col :xs="24" :sm="8" :lg="6"><el-form-item label="预设名称"><el-input v-model="profile.name" :disabled="profile.readonly" maxlength="32" /></el-form-item></el-col>
-              <el-col :xs="24" :sm="16" :lg="11"><el-form-item label="全局亮度"><el-slider v-model="profile.brightness" :disabled="profile.readonly" show-input :show-input-controls="false" /></el-form-item></el-col>
-              <el-col :xs="24" :lg="7"><el-form-item class="profile-actions">
+              <el-col :span="6"><el-form-item label="预设名称"><el-input v-model="profile.name" :disabled="profile.readonly" maxlength="32" /></el-form-item></el-col>
+              <el-col :span="11"><el-form-item label="全局亮度"><el-slider v-model="profile.brightness" :disabled="profile.readonly" show-input :show-input-controls="false" /></el-form-item></el-col>
+              <el-col :span="7"><el-form-item class="profile-actions">
                 <el-button v-if="!profile.readonly" type="primary" :loading="busy" @click="saveProfile">保存到设备</el-button>
                 <el-button v-if="profile.id" :disabled="busy || profile.id === device.active_profile" @click="activateProfile(profile.id)">设为当前预设</el-button>
               </el-form-item></el-col>
@@ -192,7 +192,7 @@ function actionSummary(action) {
           </el-card>
 
           <el-row :gutter="12" class="visual-editor">
-            <el-col :xs="24" :lg="16" class="visual-editor-column">
+            <el-col :span="16" class="visual-editor-column">
             <el-card class="keyboard-preview" shadow="never">
               <template #header><div class="card-title"><strong>键盘布局</strong><span>点击按键进行配置</span></div></template>
               <el-row :gutter="12" class="keyboard-board">
@@ -217,7 +217,7 @@ function actionSummary(action) {
             </el-card>
             </el-col>
 
-            <el-col :xs="24" :lg="8" class="visual-editor-column">
+            <el-col :span="8" class="visual-editor-column">
             <el-card v-if="selectedBinding" class="binding-editor" shadow="never">
               <template #header><div class="card-title"><strong>{{ inputNames[selectedInputId] }}</strong><el-tag>{{ actionSummary(selectedBinding.action) }}</el-tag></div></template>
               <el-form label-position="top">

@@ -340,7 +340,7 @@ onBeforeUnmount(() => disconnectLoader())
       />
 
       <el-row :gutter="14" class="flash-grid">
-        <el-col :xs="24" :md="7" class="flash-column">
+        <el-col :span="7" class="flash-column">
           <el-card class="flash-card" shadow="never" body-class="flash-card-body">
           <template #header>
             <div class="card-title"><strong>芯片与官方固件</strong><span>读取后自动匹配</span></div>
@@ -388,7 +388,7 @@ onBeforeUnmount(() => disconnectLoader())
           </el-card>
         </el-col>
 
-        <el-col :xs="24" :md="10" class="flash-column">
+        <el-col :span="10" class="flash-column">
           <el-card class="flash-card firmware-files" shadow="never" body-class="flash-card-body">
           <template #header>
             <div class="card-title">
@@ -434,7 +434,7 @@ onBeforeUnmount(() => disconnectLoader())
           </el-card>
         </el-col>
 
-        <el-col :xs="24" :md="7" class="flash-column">
+        <el-col :span="7" class="flash-column">
           <el-card class="flash-card flash-settings-card" shadow="never" body-class="flash-card-body">
             <template #header><div class="card-title"><strong>烧录参数</strong><span>一般保持默认即可</span></div></template>
 
@@ -476,7 +476,7 @@ onBeforeUnmount(() => disconnectLoader())
     <el-dialog v-model="settingsVisible" title="烧录参数" width="min(760px, 92vw)" append-to-body>
       <el-form label-position="top">
         <el-row :gutter="14" class="flash-settings">
-          <el-col :xs="24" :sm="8">
+          <el-col :span="8">
             <el-form-item label="串口速度">
               <el-select v-model="baudRate" :disabled="!!chip">
                 <el-option label="115200" :value="115200" />
@@ -485,7 +485,7 @@ onBeforeUnmount(() => disconnectLoader())
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :xs="24" :sm="16">
+          <el-col :span="16">
             <el-form-item label="写入选项" class="flash-options">
               <div class="flash-option-with-help">
                 <el-checkbox v-model="compress">压缩传输</el-checkbox>
@@ -498,17 +498,17 @@ onBeforeUnmount(() => disconnectLoader())
 
         <el-divider content-position="left">高级参数</el-divider>
         <el-row :gutter="14" class="flash-settings advanced">
-          <el-col :xs="24" :sm="8">
+          <el-col :span="8">
             <el-form-item label="Flash 模式">
               <el-select v-model="flashMode"><el-option v-for="value in ['keep', 'dio', 'qio', 'dout', 'qout']" :key="value" :label="value" :value="value" /></el-select>
             </el-form-item>
           </el-col>
-          <el-col :xs="24" :sm="8">
+          <el-col :span="8">
             <el-form-item label="SPI 频率">
               <el-select v-model="flashFrequency"><el-option v-for="value in ['keep', '80m', '60m', '48m', '40m', '30m', '26m', '20m']" :key="value" :label="value" :value="value" /></el-select>
             </el-form-item>
           </el-col>
-          <el-col :xs="24" :sm="8">
+          <el-col :span="8">
             <el-form-item label="Flash 容量">
               <el-select v-model="flashSize"><el-option v-for="value in ['keep', 'detect', '2MB', '4MB', '8MB', '16MB', '32MB']" :key="value" :label="value" :value="value" /></el-select>
             </el-form-item>

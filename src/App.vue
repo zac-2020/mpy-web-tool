@@ -34,7 +34,7 @@ const deviceFiles = ref([])
 const selectedDeviceFile = ref("")
 const loadingDeviceFiles = ref(false)
 const showReleaseNotes = ref(false)
-const mobileSidebarVisible = ref(false)
+const terminalSize = ref("36%")
 const appVersion = __APP_VERSION__
 let selectedSerialPort = null
 
@@ -52,7 +52,6 @@ const unsubscribers = []
 function navigateWorkspace(workspaceId) {
   const workspace = workspaces.find((item) => item.id === workspaceId)
   if (!workspace) return
-  mobileSidebarVisible.value = false
   router.push({ name: workspace.routeName })
 }
 
@@ -286,16 +285,9 @@ function loadScript(event) {
           <small>烧录 · 文件 · 调试 · REPL</small>
         </div>
       </div>
-      <el-space>
-        <el-tag class="mobile-device-indicator" :type="connected ? 'success' : 'info'" size="small" effect="plain">
-          {{ connected ? '设备在线' : '设备离线' }}
-        </el-tag>
-        <el-button class="mobile-sidebar-trigger" @click="mobileSidebarVisible = true">设备与导航</el-button>
-      </el-space>
     </el-header>
-
     <el-container class="app-body">
-      <el-aside class="device-sidebar desktop-device-sidebar" width="248px">
+      <el-aside class="device-sidebar" width="248px">
         <AppSidebar
           v-model:transport-type="transportType"
           v-model:baud-rate="baudRate"
@@ -318,27 +310,37 @@ function loadScript(event) {
       </el-aside>
 
       <el-container class="main-workbench" direction="vertical">
-        <el-main class="content">
-          <RouterView v-slot="{ Component, route: activeRoute }">
-            <component
-              :is="Component"
-              v-if="activeRoute.meta.workspace === 'firmware'"
-              :serial-port-available="flashPortAvailable"
-              :serial-port-selection-id="serialPortSelectionId"
-              :acquire-serial-port="acquireFlashPort"
-              :release-serial-port="releaseFlashPort"
-              @activity="terminal?.writeNotice($event)"
-            />
-            <component
-              :is="Component"
-              v-else
-              :session="session"
-              :connected="connected"
-            />
-          </RouterView>
-        </el-main>
+        <el-splitter layout="vertical">
+          <el-splitter-panel :min="240">
+            <el-main class="content">
+              <RouterView v-slot="{ Component, route: activeRoute }">
+                <component
+                  :is="Component"
+                  v-if="activeRoute.meta.workspace === 'firmware'"
+                  :serial-port-available="flashPortAvailable"
+                  :serial-port-selection-id="serialPortSelectionId"
+                  :acquire-serial-port="acquireFlashPort"
+                  :release-serial-port="releaseFlashPort"
+                  @activity="terminal?.writeNotice($event)"
+                />
+                <component
+                  :is="Component"
+                  v-else
+                  :session="session"
+                  :connected="connected"
+                />
+              </RouterView>
+            </el-main>
+          </el-splitter-panel>
 
-        <section :class="['terminal-dock', { collapsed: !terminalExpanded }]">
+          <el-splitter-panel
+            :size="terminalExpanded ? terminalSize : 41"
+            :min="terminalExpanded ? 160 : 41"
+            :max="terminalExpanded ? '70%' : 41"
+            :resizable="terminalExpanded"
+            @update:size="terminalExpanded && (terminalSize = $event)"
+          >
+            <section class="terminal-dock">
       <header class="terminal-dock-header" @dblclick="terminalExpanded = !terminalExpanded">
         <div class="terminal-title">
           <span :class="['status-dot', { online: connected }]"></span>
@@ -358,10 +360,10 @@ function loadScript(event) {
       </header>
 
       <el-row v-show="terminalExpanded" class="terminal-dock-body">
-        <el-col :xs="24" :md="showRunner ? 17 : 24" :lg="showRunner ? 18 : 24" class="terminal-pane">
+        <el-col :span="showRunner ? 18 : 24" class="terminal-pane">
           <TerminalPanel ref="terminal" @input="sendTerminal" />
         </el-col>
-        <el-col v-if="showRunner" :xs="24" :md="7" :lg="6" class="runner-pane">
+        <el-col v-if="showRunner" :span="6" class="runner-pane">
           <aside class="script-runner">
           <header>
             <div class="runner-tabs">
@@ -406,37 +408,11 @@ function loadScript(event) {
           </aside>
         </el-col>
       </el-row>
-        </section>
+            </section>
+          </el-splitter-panel>
+        </el-splitter>
       </el-container>
     </el-container>
-
-    <el-drawer
-      v-model="mobileSidebarVisible"
-      title="设备与工作区"
-      direction="ltr"
-      size="min(310px, 88vw)"
-      class="mobile-sidebar-drawer"
-    >
-      <AppSidebar
-        v-model:transport-type="transportType"
-        v-model:baud-rate="baudRate"
-        v-model:webrepl-address="webreplAddress"
-        v-model:webrepl-password="webreplPassword"
-        :connected="connected"
-        :connecting="connecting"
-        :selecting-device="selectingDevice"
-        :flashing="flashing"
-        :serial-port-selected="serialPortSelected"
-        :serial-port-info="serialPortInfo"
-        :web-serial-supported="WebSerialTransport.isSupported()"
-        :active-workspace="activeWorkspace"
-        :workspaces="workspaces"
-        @connect="connect"
-        @disconnect="disconnect"
-        @select-device="selectSerialDevice"
-        @navigate="navigateWorkspace"
-      />
-    </el-drawer>
 
     <el-dialog
       v-model="showReleaseNotes"

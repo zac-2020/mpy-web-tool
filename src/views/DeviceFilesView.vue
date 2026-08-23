@@ -137,7 +137,7 @@ async function loadDeviceNode(node, resolve) {
     />
 
     <el-row :gutter="12" class="project-grid">
-      <el-col :xs="24" :sm="12" class="project-column">
+      <el-col :span="12" class="project-column">
         <el-card class="project-pane" shadow="never" body-class="project-pane-body">
           <template #header>
             <el-row :gutter="8" class="project-pane-heading">
@@ -151,13 +151,13 @@ async function loadDeviceNode(node, resolve) {
               </el-col>
               <el-col :span="24">
                 <el-row :gutter="8" align="middle" justify="space-between" class="project-pane-toolbar">
-                  <el-col :xs="24" :sm="13">
+                  <el-col :span="13">
                     <el-text v-if="localProject.fileCount" type="info" size="small">
                       {{ localProject.fileCount }} 个文件 · {{ formatSize(localProject.totalSize) }}
                     </el-text>
                     <el-text v-else type="info" size="small">选择一个本地项目目录作为工作区</el-text>
                   </el-col>
-                  <el-col :xs="24" :sm="11" class="project-pane-actions">
+                  <el-col :span="11" class="project-pane-actions">
                     <el-button type="primary" plain @click="chooseLocalFolder">
                       {{ localProject.fileCount ? '重新选择' : '打开文件夹' }}
                     </el-button>
@@ -186,7 +186,7 @@ async function loadDeviceNode(node, resolve) {
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :sm="12" class="project-column">
+      <el-col :span="12" class="project-column">
         <el-card class="project-pane" shadow="never" body-class="project-pane-body">
           <template #header>
             <el-row :gutter="8" class="project-pane-heading">
@@ -203,12 +203,12 @@ async function loadDeviceNode(node, resolve) {
               </el-col>
               <el-col :span="24">
                 <el-row :gutter="8" align="middle" justify="space-between" class="project-pane-toolbar">
-                  <el-col :xs="24" :sm="9">
+                  <el-col :span="9">
                     <el-text type="info" size="small">
                       {{ connected ? '设备根目录 /' : '请先在页面顶部连接设备' }}
                     </el-text>
                   </el-col>
-                  <el-col :xs="24" :sm="15" class="project-pane-actions">
+                  <el-col :span="15" class="project-pane-actions">
                     <el-space wrap>
                       <el-button
                         type="primary"

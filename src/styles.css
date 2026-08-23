@@ -86,15 +86,11 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 .sidebar-hint { margin-top: auto; line-height: 1.55; }
 .main-workbench { flex: 1; }
 .content { min-width: 0; min-height: 0; flex: 1; padding: 0; overflow: hidden; background: #09101c; }
-.mobile-sidebar-trigger, .mobile-device-indicator { display: none; }
-.mobile-sidebar-drawer .el-drawer__body { padding: 0; overflow: hidden; }
-
 .dock-actions button, .script-runner button { min-height: 30px; padding: 5px 11px; color: #b9c8da; background: transparent; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
 .dock-actions button:hover, .script-runner button:hover { color: #effbff; background: #18253a; border-color: #30445f; }
 .dock-actions button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }
 
-.terminal-dock { height: clamp(240px, 36vh, 410px); min-height: 0; background: #09101c; border-top: 1px solid #30425a; transition: height .18s ease; }
-.terminal-dock.collapsed { height: 41px; }
+.terminal-dock { width: 100%; height: 100%; min-height: 0; background: #09101c; border-top: 1px solid #30425a; }
 .terminal-dock-header { display: flex; height: 40px; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 10px 5px 14px; background: #0e1725; user-select: none; }
 .terminal-title, .dock-actions { display: flex; align-items: center; gap: 7px; }
 .terminal-title > span:last-child { color: var(--muted); font-size: 12px; }
@@ -227,47 +223,4 @@ code { color: #a5f3fc; font-family: "Cascadia Code", Consolas, monospace; }
 @media (max-width: 1450px) {
   .binding-editor { max-width: none; }
   .keyboard-board { margin-top: 20px; }
-}
-
-@media (max-width: 980px) {
-  .desktop-device-sidebar { display: none; }
-  .mobile-sidebar-trigger, .mobile-device-indicator { display: inline-flex; }
-  .terminal-pane { height: 56%; }
-  .runner-pane { height: 44%; }
-  .script-runner { border-top: 1px solid var(--border); border-left: 0; }
-  .profile-list { width: 100%; }
-}
-
-@media (max-width: 767px) {
-  .workspace-page { overflow: auto; }
-  .workspace-page-body { overflow: visible; }
-  .workspace-page-actions { text-align: left; }
-  .project-grid { min-height: 612px; }
-  .project-column { height: 300px; }
-  .project-pane-actions { text-align: left; }
-}
-
-@media (max-width: 991px) {
-  .firmware-page { overflow: auto; }
-  .firmware-page .workspace-page-body { overflow: visible; }
-  .flash-content { height: auto; overflow: visible; }
-  .flash-grid { flex: none; }
-  .flash-column { height: auto; }
-  .flash-card { height: auto; }
-}
-
-@media (max-width: 640px) {
-  .topbar { padding-left: 10px; padding-right: 10px; }
-  .brand-copy small, .mobile-device-indicator { display: none; }
-  .brand strong { font-size: 14px; }
-  .brand-mark { width: 34px; height: 34px; }
-  .official-firmware { align-items: stretch; flex-direction: column; }
-  .terminal-title { display: none; }
-  .dock-actions { width: 100%; justify-content: space-between; }
-  .dock-actions button { padding-inline: 6px; }
-  .workspace { padding: 10px; }
-  .device-summary .el-descriptions__body { overflow-x: auto; }
-  .keyboard-preview .el-card__body { padding: 10px; }
-  .hardware-key { min-height: 94px; padding: 8px 5px; }
-  .hardware-key strong { font-size: 12px; }
 }

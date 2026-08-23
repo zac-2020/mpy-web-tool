@@ -9,11 +9,11 @@ defineProps({
   <section class="workspace workspace-page">
     <header class="workspace-page-header">
       <el-row :gutter="16" align="middle" justify="space-between">
-        <el-col :xs="24" :sm="15" :md="16">
+        <el-col :span="16">
           <h2>{{ title }}</h2>
           <p v-if="description">{{ description }}</p>
         </el-col>
-        <el-col v-if="$slots.actions" :xs="24" :sm="9" :md="8" class="workspace-page-actions">
+        <el-col v-if="$slots.actions" :span="8" class="workspace-page-actions">
           <slot name="actions" />
         </el-col>
       </el-row>

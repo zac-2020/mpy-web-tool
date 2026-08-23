@@ -72,7 +72,7 @@ print("__MPY_WIFI__" + json.dumps({"connected": wlan.isconnected(), "status": wl
 <template>
   <el-scrollbar>
     <el-row justify="center">
-      <el-col :xs="24" :sm="20" :md="14" :lg="10">
+      <el-col :span="10">
         <el-space direction="vertical" alignment="stretch" fill size="large">
           <el-alert
             title="配网命令通过 Raw REPL 执行，会暂停当前 main.py；配网完成后可在顶部执行软复位。"

@@ -7,7 +7,7 @@ const emit = defineEmits(["open-tool"])
   <el-scrollbar class="tool-library-content">
     <div class="tool-list-frame">
       <el-row :gutter="16" class="tool-list">
-        <el-col v-for="tool in tools" :key="tool.id" :xs="24" :sm="12" :lg="8">
+        <el-col v-for="tool in tools" :key="tool.id" :span="8">
           <el-card
             class="tool-card"
             shadow="hover"
