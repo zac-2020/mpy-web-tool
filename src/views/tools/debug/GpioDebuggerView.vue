@@ -40,7 +40,7 @@ ${resultStatement("data")}`)
     <el-form label-width="90px">
       <el-form-item label="GPIO"><el-input-number v-model="pin" :min="0" :max="48" /></el-form-item>
       <el-form-item label="模式"><el-radio-group v-model="mode"><el-radio-button value="in">输入</el-radio-button><el-radio-button value="out">输出</el-radio-button></el-radio-group></el-form-item>
-      <el-form-item v-if="mode === 'in'" label="上下拉"><el-select v-model="pull"><el-option label="无" value="none" /><el-option label="上拉" value="up" /><el-option label="下拉" value="down" /></el-select></el-form-item>
+      <el-form-item v-if="mode === 'in'" label="上下拉"><el-radio-group v-model="pull"><el-radio-button value="none">无</el-radio-button><el-radio-button value="up">上拉</el-radio-button><el-radio-button value="down">下拉</el-radio-button></el-radio-group></el-form-item>
       <el-form-item v-else label="输出电平"><el-switch v-model="value" :active-value="1" :inactive-value="0" active-text="高" inactive-text="低" /></el-form-item>
       <el-form-item><el-button type="primary" :disabled="!connected" :loading="busy" @click="apply">{{ mode === 'in' ? '读取电平' : '设置电平' }}</el-button></el-form-item>
     </el-form>

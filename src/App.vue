@@ -5,7 +5,6 @@ import AppSidebar from "./components/AppSidebar.vue"
 import TerminalPanel from "./components/TerminalPanel.vue"
 import { readLayoutStyle, writeLayoutStyle } from "./layout_preferences.js"
 import { preferences, savePreference } from "./preferences.js"
-import { releaseNotes } from "./release_notes.js"
 import { DeviceSession } from "./services/device_session.js"
 import { FileService } from "./services/file_service.js"
 import { notifyError, notifySuccess } from "./services/notification.js"
@@ -46,7 +45,6 @@ const scriptInput = ref(null)
 const deviceFiles = ref([])
 const selectedDeviceFile = ref("")
 const loadingDeviceFiles = ref(false)
-const showReleaseNotes = ref(false)
 const showConnectionSettings = ref(false)
 const terminalSize = ref(preferences.terminalHeight + "%")
 const appVersion = __APP_VERSION__
@@ -72,6 +70,7 @@ const workspaceGroups = [
   ] },
   { label: "系统", items: [
     { id: "settings", icon: "⚙", label: "设置", routeName: "settings" },
+    { id: "about", icon: "ⓘ", label: "关于与版本", routeName: "about" },
   ] },
 ]
 const unsubscribers = []
@@ -310,7 +309,7 @@ function loadScript(event) {
         <div class="brand-copy">
           <div class="brand-title-row">
             <strong>ESP32 MicroPython 工作台</strong>
-            <button type="button" class="version-badge" aria-label="查看版本更新说明" @click="showReleaseNotes = true">
+            <button type="button" class="version-badge" aria-label="查看关于与版本" @click="router.push({ name: 'about' })">
               v{{ appVersion }}
             </button>
           </div>
@@ -390,6 +389,11 @@ function loadScript(event) {
                   :navigation-style="navigationStyle"
                   :connected="connected"
                   @update:navigation-style="selectNavigationStyle"
+                />
+                <component
+                <component
+                  :is="Component"
+                  v-else-if="activeRoute.meta.workspace === 'about'"
                 />
                 <component
                   :is="Component"
@@ -510,36 +514,5 @@ function loadScript(event) {
       />
     </el-dialog>
 
-    <el-dialog
-      v-model="showReleaseNotes"
-      title="版本更新"
-      width="min(620px, calc(100vw - 24px))"
-      align-center
-      class="release-notes-dialog"
-    >
-      <div class="release-notes">
-        <article v-for="release in releaseNotes" :key="release.version" class="release-entry">
-          <header>
-            <span class="release-version">v{{ release.version }}</span>
-            <span v-if="release.version === appVersion" class="release-current">当前</span>
-            <time :datetime="release.date">{{ release.date }}</time>
-          </header>
-          <h3>{{ release.title }}</h3>
-          <p>{{ release.summary }}</p>
-          <section v-for="section in release.sections" :key="section.title">
-            <h4>{{ section.title }}</h4>
-            <ul>
-              <li v-for="item in section.items" :key="item">{{ item }}</li>
-            </ul>
-          </section>
-        </article>
-      </div>
-      <template #footer>
-        <div class="release-dialog-footer">
-          <span>当前版本 v{{ appVersion }}</span>
-          <el-button type="primary" @click="showReleaseNotes = false">知道了</el-button>
-        </div>
-      </template>
-    </el-dialog>
   </el-container>
 </template>

@@ -68,19 +68,19 @@ const set = (key, value) => savePreference(key, value)
             <el-row :gutter="16">
               <el-col :span="8">
                 <el-form-item label="默认连接方式">
-                  <el-select :model-value="preferences.transportType" :disabled="connected" @update:model-value="set('transportType', $event)">
-                    <el-option label="Web Serial" value="serial" />
-                    <el-option label="WebREPL" value="webrepl" />
-                  </el-select>
+                  <el-radio-group :model-value="preferences.transportType" :disabled="connected" @change="set('transportType', $event)">
+                    <el-radio-button value="serial">Web Serial</el-radio-button>
+                    <el-radio-button value="webrepl">WebREPL</el-radio-button>
+                  </el-radio-group>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
                 <el-form-item label="默认串口速度">
-                  <el-select :model-value="preferences.baudRate" :disabled="connected" @update:model-value="set('baudRate', $event)">
-                    <el-option label="9600" :value="9600" />
-                    <el-option label="115200（推荐）" :value="115200" />
-                    <el-option label="460800" :value="460800" />
-                  </el-select>
+                  <el-radio-group :model-value="preferences.baudRate" :disabled="connected" @change="set('baudRate', $event)">
+                    <el-radio-button :value="9600">9600</el-radio-button>
+                    <el-radio-button :value="115200">115200（推荐）</el-radio-button>
+                    <el-radio-button :value="460800">460800</el-radio-button>
+                  </el-radio-group>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
@@ -104,11 +104,11 @@ const set = (key, value) => savePreference(key, value)
             <el-row :gutter="16">
               <el-col :span="8">
                 <el-form-item label="烧录速度">
-                  <el-select :model-value="preferences.firmwareBaudRate" @update:model-value="set('firmwareBaudRate', $event)">
-                    <el-option label="115200" :value="115200" />
-                    <el-option label="460800（推荐）" :value="460800" />
-                    <el-option label="921600" :value="921600" />
-                  </el-select>
+                  <el-radio-group :model-value="preferences.firmwareBaudRate" @change="set('firmwareBaudRate', $event)">
+                    <el-radio-button :value="115200">115200</el-radio-button>
+                    <el-radio-button :value="460800">460800（推荐）</el-radio-button>
+                    <el-radio-button :value="921600">921600</el-radio-button>
+                  </el-radio-group>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
@@ -157,12 +157,12 @@ const set = (key, value) => savePreference(key, value)
             <el-row :gutter="16">
               <el-col :span="8">
                 <el-form-item label="通知位置">
-                  <el-select :model-value="preferences.notificationPosition" @update:model-value="set('notificationPosition', $event)">
-                    <el-option label="右下" value="bottom-right" />
-                    <el-option label="左下" value="bottom-left" />
-                    <el-option label="右上" value="top-right" />
-                    <el-option label="左上" value="top-left" />
-                  </el-select>
+                  <el-radio-group :model-value="preferences.notificationPosition" @change="set('notificationPosition', $event)">
+                    <el-radio-button value="bottom-right">右下</el-radio-button>
+                    <el-radio-button value="bottom-left">左下</el-radio-button>
+                    <el-radio-button value="top-right">右上</el-radio-button>
+                    <el-radio-button value="top-left">左上</el-radio-button>
+                  </el-radio-group>
                 </el-form-item>
               </el-col>
               <el-col :span="8">

@@ -37,7 +37,7 @@ ${resultStatement("data")}`)
       <el-form-item label="总线"><el-input-number v-model="bus" :min="0" :max="2" /></el-form-item>
       <el-form-item label="SCL"><el-input-number v-model="scl" :min="0" :max="48" /></el-form-item>
       <el-form-item label="SDA"><el-input-number v-model="sda" :min="0" :max="48" /></el-form-item>
-      <el-form-item label="频率"><el-select v-model="frequency"><el-option label="100 kHz" :value="100000" /><el-option label="400 kHz" :value="400000" /></el-select></el-form-item>
+      <el-form-item label="频率"><el-radio-group v-model="frequency"><el-radio-button :value="100000">100 kHz</el-radio-button><el-radio-button :value="400000">400 kHz</el-radio-button></el-radio-group></el-form-item>
       <el-form-item><el-button type="primary" :disabled="!connected" :loading="busy" @click="scan">开始扫描</el-button></el-form-item>
     </el-form>
     <el-empty v-if="!addresses.length" description="暂无 I²C 设备" />

@@ -444,11 +444,11 @@ onBeforeUnmount(() => disconnectLoader())
 
             <el-form label-position="left" label-width="88px" class="flash-settings-form">
               <el-form-item label="串口速度">
-                <el-select v-model="baudRate" :disabled="busy">
-                  <el-option label="115200（兼容性好）" :value="115200" />
-                  <el-option label="460800（推荐）" :value="460800" />
-                  <el-option label="921600（高速）" :value="921600" />
-                </el-select>
+                <el-radio-group v-model="baudRate" :disabled="busy" size="small">
+                  <el-radio-button :value="115200">115200</el-radio-button>
+                  <el-radio-button :value="460800">460800</el-radio-button>
+                  <el-radio-button :value="921600">921600</el-radio-button>
+                </el-radio-group>
               </el-form-item>
               <el-form-item label="写入选项">
                 <el-space direction="vertical" alignment="flex-start" :size="4">

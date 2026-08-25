@@ -1,4 +1,5 @@
 const DeviceInfoView = () => import("../views/tools/debug/DeviceInfoView.vue")
+const BtreeDatabaseView = () => import("../views/tools/debug/BtreeDatabaseView.vue")
 const GpioDebuggerView = () => import("../views/tools/debug/GpioDebuggerView.vue")
 const I2cScannerView = () => import("../views/tools/debug/I2cScannerView.vue")
 const Ch9329KeyboardView = () => import("../views/tools/project/Ch9329KeyboardView.vue")
@@ -19,6 +20,16 @@ async function prepareCh9329Keyboard(session) {
 
 // 每个项目配置工具在这里声明元数据和界面组件。
 export const tools = [
+  {
+    id: "btree-database",
+    name: "BTree 数据库",
+    description: "浏览和编辑设备上的 MicroPython BTree 数据库。",
+    group: "debug",
+    category: "通用工具",
+    deviceType: "MicroPython（含 btree 模块）",
+    protocol: "Raw REPL / BTree",
+    component: BtreeDatabaseView,
+  },
   {
     id: "ch9329-keyboard",
     name: "CH9329 多媒体键盘",

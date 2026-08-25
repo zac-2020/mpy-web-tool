@@ -58,26 +58,26 @@ const statusText = computed(() => {
 
       <el-form label-position="top" class="sidebar-connection-form">
         <el-form-item label="连接方式">
-          <el-select
+          <el-radio-group
             :model-value="transportType"
             :disabled="connectionLocked"
-            @update:model-value="emit('update:transportType', $event)"
+            @change="emit('update:transportType', $event)"
           >
-            <el-option label="Web Serial" value="serial" />
-            <el-option label="WebREPL" value="webrepl" />
-          </el-select>
+            <el-radio-button value="serial">Web Serial</el-radio-button>
+            <el-radio-button value="webrepl">WebREPL</el-radio-button>
+          </el-radio-group>
         </el-form-item>
 
         <el-form-item v-if="transportType === 'serial'" label="串口速度">
-          <el-select
+          <el-radio-group
             :model-value="baudRate"
             :disabled="connectionLocked"
-            @update:model-value="emit('update:baudRate', $event)"
+            @change="emit('update:baudRate', $event)"
           >
-            <el-option label="9600" :value="9600" />
-            <el-option label="115200（推荐）" :value="115200" />
-            <el-option label="460800" :value="460800" />
-          </el-select>
+            <el-radio-button :value="9600">9600</el-radio-button>
+            <el-radio-button :value="115200">115200（推荐）</el-radio-button>
+            <el-radio-button :value="460800">460800</el-radio-button>
+          </el-radio-group>
         </el-form-item>
         <el-form-item v-if="transportType === 'serial'" label="串口控制线">
           <el-space direction="vertical" alignment="flex-start" :size="4">

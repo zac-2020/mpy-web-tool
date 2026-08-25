@@ -225,9 +225,9 @@ function actionSummary(action) {
                   <el-color-picker :model-value="colorText(selectedBinding.led)" :disabled="profile.readonly" @change="setColor(selectedBinding, $event)" />
                 </el-form-item>
                 <el-form-item label="动作类型">
-                  <el-select v-model="selectedBinding.action.type" :disabled="profile.readonly" @change="actionTypeChanged(selectedBinding)">
-                    <el-option v-for="type in capabilities.action_types" :key="type" :label="type" :value="type" />
-                  </el-select>
+                  <el-radio-group v-model="selectedBinding.action.type" :disabled="profile.readonly" size="small" @change="actionTypeChanged(selectedBinding)">
+                    <el-radio-button v-for="type in capabilities.action_types" :key="type" :value="type">{{ type }}</el-radio-button>
+                  </el-radio-group>
                 </el-form-item>
                 <template v-if="selectedBinding.action.type === 'keyboard'">
                   <el-form-item label="普通按键（最多 6 个）">
