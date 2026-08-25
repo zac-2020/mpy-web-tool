@@ -35,7 +35,7 @@ export class WebSerialTransport {
     }
   }
 
-  async connect({ baudRate = 115200, port = null } = {}) {
+  async connect({ baudRate = 115200, port = null, setControlSignals = false } = {}) {
     if (!WebSerialTransport.isSupported()) {
       throw new Error("当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge")
     }
@@ -43,10 +43,12 @@ export class WebSerialTransport {
     this.port = port || await WebSerialTransport.selectPort()
     try {
       await this.port.open({ baudRate, dataBits: 8, stopBits: 1, parity: "none" })
-      try {
-        await this.port.setSignals({ dataTerminalReady: false, requestToSend: false })
-      } catch (_error) {
-        // 部分 USB CDC 实现不支持设置信号，不影响基本串口通信。
+      if (setControlSignals) {
+        try {
+          await this.port.setSignals({ dataTerminalReady: false, requestToSend: false })
+        } catch (_error) {
+          // 部分 USB CDC 实现不支持设置信号，不影响基本串口通信。
+        }
       }
       this.writer = this.port.writable.getWriter()
       this.readPromise = this.readLoop()

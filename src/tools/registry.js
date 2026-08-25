@@ -1,12 +1,10 @@
-import { defineAsyncComponent } from "vue"
-
-const DeviceInfoView = defineAsyncComponent(() => import("../views/tools/debug/DeviceInfoView.vue"))
-const GpioDebuggerView = defineAsyncComponent(() => import("../views/tools/debug/GpioDebuggerView.vue"))
-const I2cScannerView = defineAsyncComponent(() => import("../views/tools/debug/I2cScannerView.vue"))
-const Ch9329KeyboardView = defineAsyncComponent(() => import("../views/tools/project/Ch9329KeyboardView.vue"))
-const PwmDebuggerView = defineAsyncComponent(() => import("../views/tools/debug/PwmDebuggerView.vue"))
-const TimeToolView = defineAsyncComponent(() => import("../views/tools/debug/TimeToolView.vue"))
-const WifiProvisioningView = defineAsyncComponent(() => import("../views/tools/debug/WifiProvisioningView.vue"))
+const DeviceInfoView = () => import("../views/tools/debug/DeviceInfoView.vue")
+const GpioDebuggerView = () => import("../views/tools/debug/GpioDebuggerView.vue")
+const I2cScannerView = () => import("../views/tools/debug/I2cScannerView.vue")
+const Ch9329KeyboardView = () => import("../views/tools/project/Ch9329KeyboardView.vue")
+const PwmDebuggerView = () => import("../views/tools/debug/PwmDebuggerView.vue")
+const TimeToolView = () => import("../views/tools/debug/TimeToolView.vue")
+const WifiProvisioningView = () => import("../views/tools/debug/WifiProvisioningView.vue")
 
 async function prepareCh9329Keyboard(session) {
   await session.detectProjectFromStartup("ch9329_keyboard")

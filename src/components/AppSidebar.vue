@@ -10,20 +10,16 @@ const props = defineProps({
   serialPortInfo: Object,
   transportType: { type: String, required: true },
   baudRate: { type: Number, required: true },
+  setControlSignals: Boolean,
   webreplAddress: { type: String, required: true },
   webreplPassword: { type: String, required: true },
   webSerialSupported: Boolean,
-  activeWorkspace: { type: String, default: "device-files" },
-  workspaces: { type: Array, required: true },
 })
 
 const emit = defineEmits([
-  "connect",
-  "disconnect",
-  "select-device",
-  "navigate",
   "update:transportType",
   "update:baudRate",
+  "update:setControlSignals",
   "update:webreplAddress",
   "update:webreplPassword",
 ])
@@ -83,6 +79,18 @@ const statusText = computed(() => {
             <el-option label="460800" :value="460800" />
           </el-select>
         </el-form-item>
+        <el-form-item v-if="transportType === 'serial'" label="串口控制线">
+          <el-space direction="vertical" alignment="flex-start" :size="4">
+            <el-checkbox
+              :model-value="setControlSignals"
+              :disabled="connectionLocked"
+              @update:model-value="emit('update:setControlSignals', $event)"
+            >
+              连接时设置 DTR/RTS
+            </el-checkbox>
+            <el-text type="info" size="small">部分 ESP32 设备可能因此复位</el-text>
+          </el-space>
+        </el-form-item>
 
         <template v-else>
           <el-form-item label="设备地址">
@@ -125,57 +133,6 @@ const statusText = computed(() => {
         <el-descriptions-item label="VID">{{ serialPortInfo.vendorId }}</el-descriptions-item>
         <el-descriptions-item label="PID">{{ serialPortInfo.productId }}</el-descriptions-item>
       </el-descriptions>
-
-      <el-button
-        v-if="transportType === 'serial' && !flashing"
-        plain
-        class="sidebar-connect-button"
-        :loading="selectingDevice"
-        :disabled="connecting"
-        @click="emit('select-device')"
-      >
-        选择设备
-      </el-button>
-      <el-button
-        v-if="flashing"
-        type="warning"
-        plain
-        class="sidebar-connect-button"
-        loading
-        disabled
-      >
-        固件操作中
-      </el-button>
-      <el-button
-        v-else-if="!connected"
-        type="primary"
-        class="sidebar-connect-button"
-        :loading="connecting"
-        :disabled="transportType === 'serial' && !serialPortSelected"
-        @click="emit('connect')"
-      >
-        连接设备
-      </el-button>
-      <el-button v-else type="danger" plain class="sidebar-connect-button" @click="emit('disconnect')">
-        断开设备
-      </el-button>
     </el-card>
-
-    <section class="sidebar-navigation">
-      <el-text type="info" size="small" class="sidebar-section-title">工作区</el-text>
-      <el-menu
-        :default-active="activeWorkspace"
-        class="sidebar-menu"
-        @select="emit('navigate', $event)"
-      >
-        <el-menu-item v-for="workspace in workspaces" :key="workspace.id" :index="workspace.id">
-          <span>{{ workspace.label }}</span>
-        </el-menu-item>
-      </el-menu>
-    </section>
-
-    <el-text type="info" size="small" class="sidebar-hint">
-      工具命令、设备输出和错误会同步显示在右侧终端。
-    </el-text>
   </div>
 </template>

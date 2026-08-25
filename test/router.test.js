@@ -10,7 +10,7 @@ function routeAt(path) {
 
 test("根路径和未知路径使用设备文件页面作为默认入口", () => {
   assert.deepEqual(routeAt("/").redirect, { name: "device-files" })
-  assert.deepEqual(routeAt("/:pathMatch(.*)*").redirect, { name: "device-files" })
+  assert.equal(routeAt("/:pathMatch(.*)*").redirect, "/device-files")
 })
 
 test("页面和工具路由名称、完整路径均不重复", () => {
@@ -51,9 +51,21 @@ test("工具 URL 可解析到独立子路由并继承工具组元数据", () => 
   }
 })
 
+test("设置页面使用独立工作区路由", () => {
+  const settings = routeAt("/settings")
+  assert.equal(settings.name, "settings")
+  assert.equal(settings.meta.workspace, "settings")
+  assert.equal(typeof settings.component, "function")
+})
+
 test("页面导航不会要求自动收起设备终端", () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   for (const route of router.getRoutes()) {
     assert.notEqual(route.meta.collapseTerminal, true, `${route.path} 不应自动收起设备终端`)
+  }
+})
+test("工具子路由直接使用动态导入函数", () => {
+  for (const tool of tools) {
+    assert.equal(typeof tool.component, "function", `${tool.id} 不应使用 defineAsyncComponent 包装路由组件`)
   }
 })

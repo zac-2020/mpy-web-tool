@@ -1,8 +1,10 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterView, useRoute, useRouter } from "vue-router"
 import AppSidebar from "./components/AppSidebar.vue"
 import TerminalPanel from "./components/TerminalPanel.vue"
+import { readLayoutStyle, writeLayoutStyle } from "./layout_preferences.js"
+import { preferences, savePreference } from "./preferences.js"
 import { releaseNotes } from "./release_notes.js"
 import { DeviceSession } from "./services/device_session.js"
 import { FileService } from "./services/file_service.js"
@@ -21,11 +23,22 @@ const flashing = ref(false)
 const serialPortSelected = ref(false)
 const serialPortInfo = ref(null)
 const serialPortSelectionId = ref(0)
-const transportType = ref("serial")
-const baudRate = ref(115200)
+const transportType = computed({
+  get: () => preferences.transportType,
+  set: (value) => savePreference("transportType", value),
+})
+const baudRate = computed({
+  get: () => preferences.baudRate,
+  set: (value) => savePreference("baudRate", value),
+})
+const setControlSignals = computed({
+  get: () => preferences.setControlSignals,
+  set: (value) => savePreference("setControlSignals", value),
+})
 const webreplAddress = ref("192.168.4.1")
 const webreplPassword = ref("")
-const terminalExpanded = ref(true)
+const terminalExpanded = ref(preferences.terminalExpanded)
+const navigationStyle = ref(readLayoutStyle())
 const showRunner = ref(false)
 const runnerMode = ref("snippet")
 const scriptCode = ref("print('Hello from MicroPython')")
@@ -34,26 +47,53 @@ const deviceFiles = ref([])
 const selectedDeviceFile = ref("")
 const loadingDeviceFiles = ref(false)
 const showReleaseNotes = ref(false)
-const terminalSize = ref("36%")
+const showConnectionSettings = ref(false)
+const terminalSize = ref(preferences.terminalHeight + "%")
 const appVersion = __APP_VERSION__
 let selectedSerialPort = null
 
 const transportLabel = computed(() => transportType.value === "serial" ? "USB 串口" : "WebREPL")
+const deviceSummary = computed(() => {
+  if (transportType.value === "serial" && serialPortInfo.value) {
+    return `${connected.value ? "USB 串口" : "已选择"} · ${serialPortInfo.value.name} · ${baudRate.value}`
+  }
+  return connected.value ? `WebREPL · ${webreplAddress.value}` : "设备未连接"
+})
 const activeWorkspace = computed(() => route.meta.workspace || "device-files")
 const flashPortAvailable = computed(() => transportType.value === "serial" && serialPortSelected.value)
-const workspaces = [
-  { id: "device-files", label: "设备文件管理", routeName: "device-files" },
-  { id: "firmware", label: "固件烧录", routeName: "firmware" },
-  { id: "project-tools", label: "项目工具", routeName: "project-tools" },
-  { id: "debug-tools", label: "调试工具", routeName: "debug-tools" },
+const workspaceGroups = [
+  { label: "工作区", items: [
+    { id: "device-files", icon: "▣", label: "设备文件管理", routeName: "device-files" },
+    { id: "firmware", icon: "⇩", label: "固件烧录", routeName: "firmware" },
+  ] },
+  { label: "工具", items: [
+    { id: "project-tools", icon: "◆", label: "项目工具", routeName: "project-tools" },
+    { id: "debug-tools", icon: "⌁", label: "调试工具", routeName: "debug-tools" },
+  ] },
+  { label: "系统", items: [
+    { id: "settings", icon: "⚙", label: "设置", routeName: "settings" },
+  ] },
 ]
 const unsubscribers = []
+const workspaces = workspaceGroups.flatMap((group) => group.items)
 
 function navigateWorkspace(workspaceId) {
   const workspace = workspaces.find((item) => item.id === workspaceId)
   if (!workspace) return
   router.push({ name: workspace.routeName })
 }
+
+watch(() => preferences.terminalExpanded, (value) => {
+  terminalExpanded.value = value
+})
+
+watch(() => preferences.terminalHeight, (value) => {
+  terminalSize.value = value + "%"
+})
+function selectNavigationStyle(style) {
+  navigationStyle.value = writeLayoutStyle(style)
+}
+
 
 function writeNotice(type, label, message) {
   terminal.value?.writeNotice({ type, label, message, timestamp: new Date() })
@@ -97,7 +137,7 @@ async function connect() {
       ? new WebSerialTransport()
       : new WebReplTransport()
     const options = transportType.value === "serial"
-      ? { baudRate: baudRate.value, port: selectedSerialPort }
+      ? { baudRate: baudRate.value, port: selectedSerialPort, setControlSignals: setControlSignals.value }
       : { url: webreplAddress.value, password: webreplPassword.value }
     await session.connect(transport, options)
     if (transportType.value === "serial") {
@@ -223,13 +263,13 @@ async function refreshDeviceFiles() {
   if (!connected.value || loadingDeviceFiles.value) return
   loadingDeviceFiles.value = true
   try {
-    deviceFiles.value = await new FileService(session).listPythonFiles("/")
+    deviceFiles.value = await new FileService(session).listRunnableFiles("/")
     if (!deviceFiles.value.includes(selectedDeviceFile.value)) {
       selectedDeviceFile.value = deviceFiles.value.includes("/main.py")
         ? "/main.py"
         : (deviceFiles.value[0] || "")
     }
-    notifySuccess(`找到 ${deviceFiles.value.length} 个 Python 文件`, "扫描设备文件")
+    notifySuccess(`找到 ${deviceFiles.value.length} 个可运行文件`, "扫描设备文件")
   } catch (error) {
     notifyError(error, "扫描设备文件失败")
   } finally {
@@ -264,7 +304,7 @@ function loadScript(event) {
 
 <template>
   <el-container class="app-shell" direction="vertical">
-    <el-header class="topbar" height="52px">
+    <el-header class="topbar" height="54px">
       <div class="brand">
         <span class="brand-mark">µ</span>
         <div class="brand-copy">
@@ -277,28 +317,57 @@ function loadScript(event) {
           <small>烧录 · 文件 · 调试 · REPL</small>
         </div>
       </div>
+      <el-menu v-if="navigationStyle === '2'" :default-active="activeWorkspace" mode="horizontal" class="topbar-menu" @select="navigateWorkspace">
+        <el-menu-item v-for="workspace in workspaces" :key="workspace.id" :index="workspace.id">
+          {{ workspace.label }}
+        </el-menu-item>
+      </el-menu>
+      <el-space>
+        <el-tag :type="connected ? 'success' : 'info'" effect="plain">{{ deviceSummary }}</el-tag>
+        <el-button plain @click="showConnectionSettings = true">连接设置</el-button>
+        <el-button
+          v-if="transportType === 'serial'"
+          plain
+          :loading="selectingDevice"
+          :disabled="connecting || flashing"
+          @click="selectSerialDevice"
+        >
+          选择
+        </el-button>
+        <el-button
+          v-if="!connected"
+          type="primary"
+          :loading="connecting"
+          :disabled="flashing || selectingDevice || (transportType === 'serial' && !serialPortSelected)"
+          @click="connect"
+        >
+          连接
+        </el-button>
+        <el-button v-else type="danger" plain :disabled="flashing" @click="disconnect">断开</el-button>
+      </el-space>
     </el-header>
     <el-container class="app-body">
-      <el-aside class="device-sidebar" width="248px">
-        <AppSidebar
-          v-model:transport-type="transportType"
-          v-model:baud-rate="baudRate"
-          v-model:webrepl-address="webreplAddress"
-          v-model:webrepl-password="webreplPassword"
-          :connected="connected"
-          :connecting="connecting"
-          :selecting-device="selectingDevice"
-          :flashing="flashing"
-          :serial-port-selected="serialPortSelected"
-          :serial-port-info="serialPortInfo"
-          :web-serial-supported="WebSerialTransport.isSupported()"
-          :active-workspace="activeWorkspace"
-          :workspaces="workspaces"
-          @connect="connect"
-          @disconnect="disconnect"
-          @select-device="selectSerialDevice"
-          @navigate="navigateWorkspace"
-        />
+      <el-aside
+        v-if="navigationStyle === '1'"
+        id="workspace-sidebar"
+        class="workspace-sidebar"
+        width="190px"
+      >
+        <div class="workspace-navigation">
+          <section v-for="group in workspaceGroups" :key="group.label">
+            <el-text type="info" size="small" class="sidebar-section-title">{{ group.label }}</el-text>
+            <el-menu
+              :default-active="activeWorkspace"
+              class="sidebar-menu"
+              @select="navigateWorkspace"
+            >
+              <el-menu-item v-for="workspace in group.items" :key="workspace.id" :index="workspace.id">
+                <span class="workspace-menu-icon">{{ workspace.icon }}</span>
+                <span>{{ workspace.label }}</span>
+              </el-menu-item>
+            </el-menu>
+          </section>
+        </div>
       </el-aside>
 
       <el-container class="main-workbench" direction="vertical">
@@ -314,6 +383,13 @@ function loadScript(event) {
                   :acquire-serial-port="acquireFlashPort"
                   :release-serial-port="releaseFlashPort"
                   @activity="terminal?.writeNotice($event)"
+                />
+                <component
+                  :is="Component"
+                  v-else-if="activeRoute.meta.workspace === 'settings'"
+                  :navigation-style="navigationStyle"
+                  :connected="connected"
+                  @update:navigation-style="selectNavigationStyle"
                 />
                 <component
                   :is="Component"
@@ -353,7 +429,12 @@ function loadScript(event) {
 
       <el-row v-show="terminalExpanded" class="terminal-dock-body">
         <el-col :span="showRunner ? 18 : 24" class="terminal-pane">
-          <TerminalPanel ref="terminal" @input="sendTerminal" />
+          <TerminalPanel
+            ref="terminal"
+            :font-size="preferences.terminalFontSize"
+            :auto-scroll="preferences.terminalAutoScroll"
+            @input="sendTerminal"
+          />
         </el-col>
         <el-col v-if="showRunner" :span="6" class="runner-pane">
           <aside class="script-runner">
@@ -377,7 +458,7 @@ function loadScript(event) {
             aria-label="待执行的 MicroPython 代码"
           ></textarea>
           <div v-else class="device-file-runner">
-            <label for="device-python-file">设备中的 Python 文件</label>
+            <label for="device-python-file">设备中的可运行文件</label>
             <select id="device-python-file" v-model="selectedDeviceFile" :disabled="!connected || loadingDeviceFiles">
               <option value="" disabled>{{ deviceFiles.length ? '请选择文件' : '点击刷新文件开始扫描' }}</option>
               <option v-for="file in deviceFiles" :key="file" :value="file">{{ file }}</option>
@@ -405,6 +486,29 @@ function loadScript(event) {
         </el-splitter>
       </el-container>
     </el-container>
+
+    <el-dialog
+      v-model="showConnectionSettings"
+      title="连接设置"
+      width="420px"
+      align-center
+      class="connection-settings-dialog"
+    >
+      <AppSidebar
+        v-model:transport-type="transportType"
+        v-model:baud-rate="baudRate"
+        v-model:set-control-signals="setControlSignals"
+        v-model:webrepl-address="webreplAddress"
+        v-model:webrepl-password="webreplPassword"
+        :connected="connected"
+        :connecting="connecting"
+        :selecting-device="selectingDevice"
+        :flashing="flashing"
+        :serial-port-selected="serialPortSelected"
+        :serial-port-info="serialPortInfo"
+        :web-serial-supported="WebSerialTransport.isSupported()"
+      />
+    </el-dialog>
 
     <el-dialog
       v-model="showReleaseNotes"

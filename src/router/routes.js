@@ -47,5 +47,17 @@ export const routes = [
     meta: { workspace: "debug-tools", toolGroup: "debug" },
     children: toolChildren("debug"),
   },
-  { path: "/:pathMatch(.*)*", redirect: { name: "device-files" } },
+  {
+    path: "/settings",
+    name: "settings",
+    component: () => import("../views/SettingsView.vue"),
+    meta: { workspace: "settings" },
+  },
+  {
+    path: "/about",
+    name: "about",
+    component: () => import("../views/AboutVersionView.vue"),
+    meta: { workspace: "about" },
+  },
+  { path: "/:pathMatch(.*)*", redirect: "/device-files" },
 ]

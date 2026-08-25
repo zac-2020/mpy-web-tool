@@ -1,3 +1,5 @@
+import { formatBytes } from "../format.js"
+
 const quote = (value) => JSON.stringify(value)
 const WRITE_CHUNK_SIZE = 4096
 
@@ -25,7 +27,7 @@ export class FileService {
     return JSON.parse(extractMarker(output, "__MPY_JSON__"))
   }
 
-  async listPythonFiles(path = "/") {
+  async listRunnableFiles(path = "/") {
     const code = [
       "import os,ujson",
       `stack=[${quote(path)}]`,
@@ -36,11 +38,11 @@ export class FileService {
       "  q=(p.rstrip('/')+'/'+e[0])",
       "  if e[1]&0x4000:",
       "   stack.append(q)",
-      "  elif e[0].lower().endswith('.py'):",
+      "  elif e[0].lower().endswith('.py') or e[0].lower().endswith('.mpy'):",
       "   r.append(q)",
       "print('__MPY_FILES__'+ujson.dumps(r))",
     ].join("\n")
-    const output = await this.session.executeRaw(code, { label: "扫描设备 Python 文件" })
+    const output = await this.session.executeRaw(code, { label: "扫描设备可运行文件" })
     return JSON.parse(extractMarker(output, "__MPY_FILES__")).sort()
   }
 
@@ -84,7 +86,7 @@ export class FileService {
 
     await this.session.executeRaw(
       `${removeTemporary}\nopen(${quote(temporaryPath)},'wb').close()`,
-      { label: "文件上传", displayCode: `# 准备写入 ${path}（${bytes.length} bytes）` },
+      { label: "文件上传", displayCode: `# 准备写入 ${path}（${formatBytes(bytes.length)}）` },
     )
     try {
       for (let offset = 0; offset < bytes.length; offset += WRITE_CHUNK_SIZE) {
@@ -98,7 +100,7 @@ export class FileService {
           "f.close()",
         ].join("\n"), {
           label: "文件上传",
-          displayCode: `# 写入 ${path}：${offset + chunk.length} / ${bytes.length} bytes`,
+          displayCode: `# 写入 ${path}：${formatBytes(offset + chunk.length)} / ${formatBytes(bytes.length)}`,
         })
         signal?.throwIfAborted()
         onProgress?.(offset + chunk.length, bytes.length)
@@ -147,6 +149,118 @@ export class FileService {
       { label: `删除${isDirectory ? "目录" : "文件"} ${path}` },
     )
   }
+
+  async scanSyncState() {
+    const code = [
+      "import os,ujson",
+      "stack=['/']",
+      "while stack:",
+      " p=stack.pop()",
+      " for e in os.ilistdir(p):",
+      "  q=p.rstrip('/')+'/'+e[0]",
+      "  d=bool(e[1]&0x4000)",
+      "  print('__MPY_SYNC_ENTRY__'+ujson.dumps({'path':q,'type':'dir' if d else 'file','size':0 if d else (e[3] if len(e)>3 else 0)}))",
+      "  if d:",
+      "   stack.append(q)",
+      "try:",
+      " f=open('/mpysync.json','r')",
+      " s=f.read()",
+      " f.close()",
+      " print('__MPY_SYNC_MANIFEST__'+s)",
+      "except OSError:",
+      " print('__MPY_SYNC_MANIFEST__')",
+    ].join("\n")
+    const output = await this.session.executeRaw(code, {
+      label: "读取差异同步状态",
+      displayCode: "# 递归读取设备文件路径、大小和 /mpysync.json",
+    })
+    const entries = []
+    let manifestText
+    for (const line of output.split(/\r?\n/)) {
+      const entryIndex = line.indexOf("__MPY_SYNC_ENTRY__")
+      if (entryIndex >= 0) {
+        entries.push(JSON.parse(line.slice(entryIndex + "__MPY_SYNC_ENTRY__".length)))
+      }
+      const manifestIndex = line.indexOf("__MPY_SYNC_MANIFEST__")
+      if (manifestIndex >= 0) {
+        manifestText = line.slice(manifestIndex + "__MPY_SYNC_MANIFEST__".length).trim()
+      }
+    }
+    if (manifestText === undefined) throw new Error("设备没有返回差异同步状态")
+    if (!manifestText) return { entries, manifest: null, manifestStatus: "missing" }
+    try {
+      const manifest = JSON.parse(manifestText)
+      const valid = manifest?.version === 1
+        && manifest.files
+        && !Array.isArray(manifest.files)
+        && typeof manifest.files === "object"
+      return { entries, manifest: valid ? manifest : null, manifestStatus: valid ? "valid" : "invalid" }
+    } catch (_error) {
+      return { entries, manifest: null, manifestStatus: "invalid" }
+    }
+  }
+
+  async writeSyncManifest(manifest, signal) {
+    signal?.throwIfAborted()
+    await this.writeBytes("/mpysync.json", new TextEncoder().encode(JSON.stringify(manifest)), undefined, signal)
+  }
+
+  async deleteSyncManifest() {
+    await this.session.executeRaw([
+      "import os",
+      "try:",
+      " os.remove('/mpysync.json')",
+      "except OSError:",
+      " pass",
+    ].join("\n"), {
+      label: "更新同步状态",
+      displayCode: "# 删除旧的 /mpysync.json",
+    })
+  }
+
+  async removeSyncEntries(entries, signal) {
+    signal?.throwIfAborted()
+    const files = entries
+      .filter((entry) => entry.type !== "dir")
+      .map((entry) => entry.path)
+      .sort()
+    const dirs = entries
+      .filter((entry) => entry.type === "dir")
+      .map((entry) => entry.path)
+      .sort((left, right) => left.split("/").length - right.split("/").length || left.localeCompare(right))
+    if (!files.length && !dirs.length) return { removed: [], failed: [] }
+    const code = [
+      "import os,ujson",
+      `files=${quote(files)}`,
+      `dirs=${quote(dirs)}`,
+      "removed=[]",
+      "failed=[]",
+      "for p in files:",
+      " try:",
+      "  os.remove(p)",
+      "  removed.append(p)",
+      " except OSError as ex:",
+      "  failed.append([p,str(ex)])",
+      "for p in reversed(dirs):",
+      " try:",
+      "  os.rmdir(p)",
+      "  removed.append(p)",
+      " except OSError as ex:",
+      "  failed.append([p,str(ex)])",
+      "print('__MPY_SYNC_REMOVE__'+ujson.dumps({'removed':removed,'failed':failed}))",
+    ].join("\n")
+    const output = await this.session.executeRaw(code, {
+      label: "删除差异文件",
+      displayCode: `# 删除 ${files.length} 个文件和 ${dirs.length} 个目录`,
+    })
+    signal?.throwIfAborted()
+    const result = JSON.parse(extractMarker(output, "__MPY_SYNC_REMOVE__"))
+    if (result.failed.length) {
+      throw new Error(`有 ${result.failed.length} 项删除失败：${result.failed[0][0]}`)
+    }
+    return result
+  }
+
 
   async clearDeviceFiles() {
     const code = [

@@ -4,6 +4,8 @@ import { ESPLoader, Transport } from "esptool-js"
 import ConfirmDialog from "../components/ConfirmDialog.vue"
 import OperationProgressDialog from "../components/OperationProgressDialog.vue"
 import { flashWriteProgress, runFlashSteps } from "../components/operation_progress.js"
+import { formatBytes } from "../format.js"
+import { preferences } from "../preferences.js"
 import WorkspacePage from "../components/WorkspacePage.vue"
 import { notifyError, notifySuccess } from "../services/notification.js"
 
@@ -29,13 +31,12 @@ const selectedBoardId = ref("esp32c3")
 const downloadUrl = ref(boardModels[0].url)
 const images = ref([])
 const dragging = ref(false)
-const baudRate = ref(460800)
-const flashMode = ref("keep")
-const flashFrequency = ref("keep")
-const flashSize = ref("keep")
-const eraseAll = ref(true)
-const compress = ref(true)
-const settingsVisible = ref(false)
+const baudRate = ref(preferences.firmwareBaudRate)
+const flashMode = ref(preferences.flashMode)
+const flashFrequency = ref(preferences.flashFrequency)
+const flashSize = ref(preferences.flashSize)
+const eraseAll = ref(preferences.firmwareEraseAll)
+const compress = ref(preferences.firmwareCompress)
 const operation = ref("")
 const progress = ref(0)
 const chip = ref("")
@@ -141,13 +142,6 @@ function matchBoardToChip() {
   if (!detectedBoard.value) return
   selectedBoardId.value = detectedBoard.value.id
   selectBoard()
-}
-
-// 将字节数格式化为便于阅读的容量文本。
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
 }
 
 async function readDeviceInfo(description) {
@@ -350,7 +344,7 @@ onBeforeUnmount(() => disconnectLoader())
       />
 
       <el-row :gutter="14" class="flash-grid">
-        <el-col :span="7" class="flash-column">
+        <el-col :span="8" class="flash-column">
           <el-card class="flash-card" shadow="never" body-class="flash-card-body">
           <template #header>
             <div class="card-title"><strong>芯片与官方固件</strong><span>读取后自动匹配</span></div>
@@ -390,7 +384,7 @@ onBeforeUnmount(() => disconnectLoader())
             <div>
               <strong>{{ selectedBoard.firmware }}</strong>
               <span>{{ selectedBoard.name }} 官方通用固件 · 推荐地址 {{ selectedBoard.address }}</span>
-              <el-link type="primary" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
+              <el-link class="official-firmware-link" type="primary" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
                 {{ downloadUrl }}
               </el-link>
             </div>
@@ -398,12 +392,12 @@ onBeforeUnmount(() => disconnectLoader())
           </el-card>
         </el-col>
 
-        <el-col :span="10" class="flash-column">
+        <el-col :span="8" class="flash-column">
           <el-card class="flash-card firmware-files" shadow="never" body-class="flash-card-body">
           <template #header>
             <div class="card-title">
               <strong>待烧录固件</strong>
-              <span v-if="images.length">{{ images.length }} 个 · {{ formatSize(totalImageSize) }}</span>
+              <span v-if="images.length">{{ images.length }} 个 · {{ formatBytes(totalImageSize) }}</span>
               <span v-else>支持单固件或多分区镜像</span>
             </div>
           </template>
@@ -423,7 +417,7 @@ onBeforeUnmount(() => disconnectLoader())
           <el-table v-if="images.length" :data="images" class="firmware-table">
             <el-table-column prop="name" label="文件" min-width="180" show-overflow-tooltip />
             <el-table-column label="大小" width="100">
-              <template #default="scope">{{ formatSize(scope.row.data.length) }}</template>
+              <template #default="scope">{{ formatBytes(scope.row.data.length) }}</template>
             </el-table-column>
             <el-table-column label="烧录地址" width="165">
               <template #default="scope">
@@ -444,7 +438,7 @@ onBeforeUnmount(() => disconnectLoader())
           </el-card>
         </el-col>
 
-        <el-col :span="7" class="flash-column">
+        <el-col :span="8" class="flash-column">
           <el-card class="flash-card flash-settings-card" shadow="never" body-class="flash-card-body">
             <template #header><div class="card-title"><strong>烧录参数</strong><span>一般保持默认即可</span></div></template>
 
@@ -467,15 +461,29 @@ onBeforeUnmount(() => disconnectLoader())
               <el-alert title="keep 表示保留固件镜像中已有的参数，不强制改写；官方固件建议保持 keep。" type="info" :closable="false" show-icon />
               <el-form-item label="Flash 模式">
                 <div class="flash-parameter-field">
-                  <el-select v-model="flashMode" :disabled="busy"><el-option v-for="value in ['keep', 'dio', 'qio', 'dout', 'qout']" :key="value" :label="value === 'keep' ? 'keep（保留镜像设置）' : value" :value="value" /></el-select>
+                  <el-radio-group v-model="flashMode" :disabled="busy" size="small">
+                    <el-radio-button v-for="value in ['keep', 'dio', 'qio', 'dout', 'qout']" :key="value" :value="value">
+                      {{ value }}
+                    </el-radio-button>
+                  </el-radio-group>
                   <el-text type="info" size="small">Flash 数据线工作模式；选错可能导致设备无法启动。</el-text>
                 </div>
               </el-form-item>
               <el-form-item label="SPI 频率">
-                <div class="flash-parameter-field"><el-select v-model="flashFrequency" :disabled="busy"><el-option v-for="value in ['keep', '80m', '60m', '48m', '40m', '30m', '26m', '20m']" :key="value" :label="value === 'keep' ? 'keep（保留镜像设置）' : value" :value="value" /></el-select><el-text type="info" size="small">Flash 的 SPI 时钟频率；较低频率兼容性更好。</el-text></div>
+                <div class="flash-parameter-field">
+                  <el-radio-group v-model="flashFrequency" :disabled="busy" size="small">
+                    <el-radio-button v-for="value in ['keep', '80m', '60m', '48m', '40m', '30m', '26m', '20m']" :key="value" :value="value">{{ value }}</el-radio-button>
+                  </el-radio-group>
+                  <el-text type="info" size="small">Flash 的 SPI 时钟频率；较低频率兼容性更好。</el-text>
+                </div>
               </el-form-item>
               <el-form-item label="Flash 容量">
-                <div class="flash-parameter-field"><el-select v-model="flashSize" :disabled="busy"><el-option v-for="value in ['keep', 'detect', '2MB', '4MB', '8MB', '16MB', '32MB']" :key="value" :label="value === 'keep' ? 'keep（保留镜像设置）' : value === 'detect' ? 'detect（自动检测）' : value" :value="value" /></el-select><el-text type="info" size="small">写入镜像头中的容量信息；不确定时保持 keep。</el-text></div>
+                <div class="flash-parameter-field">
+                  <el-radio-group v-model="flashSize" :disabled="busy" size="small">
+                    <el-radio-button v-for="value in ['keep', 'detect', '2MB', '4MB', '8MB', '16MB', '32MB']" :key="value" :value="value">{{ value }}</el-radio-button>
+                  </el-radio-group>
+                  <el-text type="info" size="small">写入镜像头中的容量信息；不确定时保持 keep。</el-text>
+                </div>
               </el-form-item>
             </el-form>
           </el-card>
@@ -483,52 +491,6 @@ onBeforeUnmount(() => disconnectLoader())
       </el-row>
     </div>
 
-    <el-dialog v-model="settingsVisible" title="烧录参数" width="min(760px, 92vw)" append-to-body>
-      <el-form label-position="top">
-        <el-row :gutter="14" class="flash-settings">
-          <el-col :span="8">
-            <el-form-item label="串口速度">
-              <el-select v-model="baudRate" :disabled="!!chip">
-                <el-option label="115200" :value="115200" />
-                <el-option label="460800（推荐）" :value="460800" />
-                <el-option label="921600" :value="921600" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="16">
-            <el-form-item label="写入选项" class="flash-options">
-              <div class="flash-option-with-help">
-                <el-checkbox v-model="compress">压缩传输</el-checkbox>
-                <span>传输前压缩，设备端解压后写入；不会改变固件内容，通常烧录更快，异常时可关闭。</span>
-              </div>
-              <el-checkbox v-model="eraseAll">写入前擦除整片 Flash</el-checkbox>
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">高级参数</el-divider>
-        <el-row :gutter="14" class="flash-settings advanced">
-          <el-col :span="8">
-            <el-form-item label="Flash 模式">
-              <el-select v-model="flashMode"><el-option v-for="value in ['keep', 'dio', 'qio', 'dout', 'qout']" :key="value" :label="value" :value="value" /></el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="SPI 频率">
-              <el-select v-model="flashFrequency"><el-option v-for="value in ['keep', '80m', '60m', '48m', '40m', '30m', '26m', '20m']" :key="value" :label="value" :value="value" /></el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="Flash 容量">
-              <el-select v-model="flashSize"><el-option v-for="value in ['keep', 'detect', '2MB', '4MB', '8MB', '16MB', '32MB']" :key="value" :label="value" :value="value" /></el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-      </el-form>
-      <template #footer>
-        <el-button type="primary" @click="settingsVisible = false">完成</el-button>
-      </template>
-    </el-dialog>
 
     <OperationProgressDialog
       :model-value="progressDialogVisible"

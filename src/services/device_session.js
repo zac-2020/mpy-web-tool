@@ -278,22 +278,15 @@ export class DeviceSession {
   }
 
   async executeFile(path) {
-    if (typeof path !== "string" || !path.startsWith("/") || !path.toLowerCase().endsWith(".py")) {
-      throw new Error("请选择有效的设备 Python 文件")
+    const match = typeof path === "string" && path.match(/^\/(.+)\.(py|mpy)$/i)
+    const parts = match?.[1].split("/")
+    if (!parts?.every((part) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part))) {
+      throw new Error("请选择有效的设备模块文件")
     }
-    const directory = path.slice(0, path.lastIndexOf("/")) || "/"
-    const quotedPath = JSON.stringify(path)
-    const quotedDirectory = JSON.stringify(directory)
-    const command = [
-      "import sys",
-      `_p=${quotedPath}`,
-      `_d=${quotedDirectory}`,
-      "_d not in sys.path and sys.path.insert(0,_d)",
-      "_f=open(_p)",
-      "_s=_f.read()",
-      "_f.close()",
-      "exec(compile(_s,_p,'exec'),{'__name__':'__main__','__file__':_p})",
-    ].join(";")
+    const moduleName = parts.join(".")
+    const cachedModules = parts.map((_, index) => parts.slice(0, index + 1).join(".")).reverse()
+    const importCommand = parts.length === 1 ? `import ${moduleName}` : `from ${parts.slice(0, -1).join(".")} import ${parts.at(-1)}`
+    const command = ["import sys", ...cachedModules.map((name) => `sys.modules.pop('${name}',None)`), importCommand].join(";")
 
     return this.runExclusive(async () => {
       this.rawActive = true

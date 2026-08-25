@@ -16,12 +16,13 @@ function createPort(info = {}) {
   return {
     openedWith: null,
     closed: false,
+    signals: [],
     readable: { getReader: () => reader },
     writable: { getWriter: () => writer },
     getInfo() { return info },
     async open(options) { this.openedWith = options; this.closed = false },
     async close() { this.closed = true },
-    async setSignals() {},
+    async setSignals(signals) { this.signals.push(signals) },
   }
 }
 
@@ -52,6 +53,25 @@ test("Web Serial 首次连接会请求用户选择串口", async () => {
     await transport.disconnect()
   })
 })
+test("Web Serial 仅在明确启用时设置 DTR 和 RTS", async () => {
+  await withSerialApi(async () => {
+    const normalPort = createPort()
+    const normalTransport = new WebSerialTransport()
+    await normalTransport.connect({ port: normalPort })
+    assert.deepEqual(normalPort.signals, [])
+    await normalTransport.disconnect()
+
+    const controlledPort = createPort()
+    const controlledTransport = new WebSerialTransport()
+    await controlledTransport.connect({ port: controlledPort, setControlSignals: true })
+    assert.deepEqual(controlledPort.signals, [{
+      dataTerminalReady: false,
+      requestToSend: false,
+    }])
+    await controlledTransport.disconnect()
+  })
+})
+
 
 test("选择 Web Serial 设备只取得授权端口而不建立连接", async () => {
   await withSerialApi(async ({ requestedPort, requestCount }) => {

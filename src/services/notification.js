@@ -1,5 +1,6 @@
 import { ElNotification } from "element-plus"
 import "element-plus/es/components/notification/style/css"
+import { preferences } from "../preferences.js"
 
 const defaultTitles = {
   success: "操作成功",
@@ -13,9 +14,9 @@ export function notify(type, message, title = defaultTitles[type]) {
     type,
     title,
     message: String(message || ""),
-    position: "bottom-right",
+    position: preferences.notificationPosition,
     progress: true,
-    duration: type === "error" ? 6000 : 4000,
+    duration: preferences.notificationDuration * 1000,
   })
 }
 

@@ -237,6 +237,21 @@ test("文件上传使用临时文件和较大的分块", async () => {
   assert.deepEqual(progress, [[4096, 9000], [8192, 9000], [9000, 9000]])
 })
 
+test("文件上传终端日志自动格式化文件大小", async () => {
+  const logs = []
+  const session = {
+    async executeRaw(_code, options) {
+      if (options?.displayCode) logs.push(options.displayCode)
+      return ""
+    },
+  }
+
+  await new FileService(session).writeBytes("/main.py", new Uint8Array(1536))
+
+  assert.match(logs[0], /1\.5 KB/)
+  assert.match(logs[1], /1\.5 KB \/ 1\.5 KB/)
+})
+
 test("中止文件上传会停止后续分块并清理临时文件", async () => {
   const commands = []
   const controller = new AbortController()
@@ -313,22 +328,23 @@ test("终端活动记录工具命令、脱敏字段和执行结果", async () =>
   assert.equal(activities.at(-1).label, "配置")
 })
 
-test("递归扫描设备中的 Python 文件并排序", async () => {
+test("递归扫描设备中的 py 和 mpy 文件并排序", async () => {
   const session = {
     async executeRaw(code, options) {
       assert.match(code, /while stack/)
       assert.match(code, /endswith\('\.py'\)/)
-      assert.equal(options.label, "扫描设备 Python 文件")
-      return '__MPY_FILES__["/lib/z.py","/main.py","/apps/a.py"]\r\n'
+      assert.match(code, /endswith\('\.mpy'\)/)
+      assert.equal(options.label, "扫描设备可运行文件")
+      return '__MPY_FILES__["/lib/z.mpy","/main.py","/apps/a.py"]\r\n'
     },
   }
   assert.deepEqual(
-    await new FileService(session).listPythonFiles("/"),
-    ["/apps/a.py", "/lib/z.py", "/main.py"],
+    await new FileService(session).listRunnableFiles("/"),
+    ["/apps/a.py", "/lib/z.mpy", "/main.py"],
   )
 })
 
-test("设备文件在普通 REPL 中启动并保留文件上下文", async () => {
+test("设备 mpy 文件清理模块缓存后在普通 REPL 中导入运行", async () => {
   class FriendlyTransport extends FakeTransport {
     async write(data) {
       await super.write(data)
@@ -344,20 +360,92 @@ test("设备文件在普通 REPL 中启动并保留文件上下文", async () =>
   session.onActivity((activity) => activities.push(activity))
   await session.connect(transport)
 
-  await session.executeFile("/apps/demo.py")
+  await session.executeFile("/debug/a.mpy")
   const command = transport.writes.at(-1)
   assert.equal(typeof command, "string")
-  assert.match(command, /open\(_p\)/)
-  assert.match(command, /compile\(_s,_p,'exec'\)/)
-  assert.match(command, /'__name__':'__main__'/)
-  assert.match(command, /'__file__':_p/)
-  assert.match(command, /_d="\/apps"/)
+  assert.match(command, /sys\.modules\.pop\('debug\.a',None\)/)
+  assert.match(command, /sys\.modules\.pop\('debug',None\)/)
+  assert.match(command, /from debug import a/)
   assert.equal(activities[0].type, "command")
   assert.equal(activities.at(-1).type, "success")
 })
 
-test("设备文件运行拒绝非绝对路径和非 Python 文件", async () => {
+test("设备文件运行拒绝无效模块路径和非 py、mpy 文件", async () => {
   const session = new DeviceSession()
-  await assert.rejects(session.executeFile("main.py"), /有效的设备 Python 文件/)
-  await assert.rejects(session.executeFile("/firmware.bin"), /有效的设备 Python 文件/)
+  await assert.rejects(session.executeFile("main.py"), /有效的设备模块文件/)
+  await assert.rejects(session.executeFile("/bad-name.mpy"), /有效的设备模块文件/)
+  await assert.rejects(session.executeFile("/firmware.bin"), /有效的设备模块文件/)
+})
+test("差异同步递归读取设备文件和状态清单", async () => {
+  const session = {
+    async executeRaw(code, options) {
+      assert.match(code, /while stack/)
+      assert.match(code, /__MPY_SYNC_ENTRY__/)
+      assert.match(code, /mpysync\.json/)
+      assert.equal(options.label, "读取差异同步状态")
+      return [
+        '__MPY_SYNC_ENTRY__{"path":"/lib","type":"dir","size":0}',
+        '__MPY_SYNC_ENTRY__{"path":"/lib/a.py","type":"file","size":12}',
+        '__MPY_SYNC_MANIFEST__{"version":1,"files":{"lib/a.py":{"size":12,"sha256":"abc"}}}',
+      ].join("\r\n")
+    },
+  }
+
+  const snapshot = await new FileService(session).scanSyncState()
+
+  assert.deepEqual(snapshot.entries, [
+    { path: "/lib", type: "dir", size: 0 },
+    { path: "/lib/a.py", type: "file", size: 12 },
+  ])
+  assert.equal(snapshot.manifestStatus, "valid")
+  assert.equal(snapshot.manifest.files["lib/a.py"].sha256, "abc")
+})
+
+test("差异同步区分缺失和损坏的设备状态清单", async () => {
+  const missing = new FileService({
+    async executeRaw() { return "__MPY_SYNC_MANIFEST__\r\n" },
+  })
+  const invalid = new FileService({
+    async executeRaw() { return "__MPY_SYNC_MANIFEST__not-json\r\n" },
+  })
+
+  assert.equal((await missing.scanSyncState()).manifestStatus, "missing")
+  assert.equal((await invalid.scanSyncState()).manifestStatus, "invalid")
+})
+
+test("状态清单通过临时文件原子替换并可安全失效", async () => {
+  const commands = []
+  const session = {
+    async executeRaw(code) {
+      commands.push(code)
+      return ""
+    },
+  }
+  const service = new FileService(session)
+
+  await service.writeSyncManifest({ version: 1, files: { "main.py": { size: 3, sha256: "abc" } } })
+  await service.deleteSyncManifest()
+
+  assert.ok(commands.some((code) => code.includes("mpysync.json.mpy-upload")))
+  assert.ok(commands.some((code) => code.includes("os.rename") && code.includes("mpysync.json")))
+  assert.match(commands.at(-1), /os\.remove/)
+  assert.match(commands.at(-1), /mpysync\.json/)
+})
+
+test("差异同步批量删除时先删文件再按深度删除目录", async () => {
+  const session = {
+    async executeRaw(code) {
+      assert.ok(code.indexOf("/lib/a.py") < code.indexOf("/lib/sub"))
+      assert.match(code, /reversed\(dirs\)/)
+      return '__MPY_SYNC_REMOVE__{"removed":["/lib/a.py","/lib/sub","/lib"],"failed":[]}'
+    },
+  }
+
+  const result = await new FileService(session).removeSyncEntries([
+    { path: "/lib", type: "dir" },
+    { path: "/lib/sub", type: "dir" },
+    { path: "/lib/a.py", type: "file" },
+  ])
+
+  assert.equal(result.removed.length, 3)
 })
