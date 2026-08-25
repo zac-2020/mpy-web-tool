@@ -6,5 +6,5 @@ services:
     image: mpy-web-tool:local
     container_name: mpy-web-tool
     ports:
-      - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_HOST_PORT:-10803}:80"
+      - "10806:80"
     restart: unless-stopped

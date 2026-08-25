@@ -72,7 +72,7 @@ docker compose build
 docker compose up -d
 ```
 
-默认监听 `10803` 端口，启动后访问 `http://服务器地址:10803`。
+默认监听 `10806` 端口，启动后访问 `http://服务器地址:10806`。
 
 ### 更新部署
 
@@ -88,13 +88,6 @@ docker compose up -d
 docker compose ps
 docker compose logs -f
 docker compose down
-```
-
-如需修改绑定地址或端口，在项目根目录创建不会提交到 Git 的 `.env`：
-
-```dotenv
-APP_BIND_ADDRESS=127.0.0.1
-APP_HOST_PORT=8080
 ```
 
 > Web Serial 在非本机地址上要求安全上下文。公网使用时应通过 HTTPS 提供页面，否则页面可以打开，但浏览器不会开放串口能力；HTTPS 页面中的 WebREPL 地址也应使用 `wss://`。
