@@ -2,6 +2,8 @@
 
 这是一个独立的浏览器版 MicroPython 设备工具，使用 Vue 3、Element Plus、Vite、Web Serial 和 WebSocket。
 
+👉 在线演示：[https://mpy.zzaa.fun](https://mpy.zzaa.fun)
+
 ## 当前能力
 
 - 通过 Web Serial 连接 USB 串口设备。
@@ -14,6 +16,7 @@
 - 在代码执行器中扫描并选择设备已有的 `.py` 文件运行，输出进入常驻终端并支持 Ctrl-C 中断。
 - 使用 `esptool-js` 在浏览器中识别 ESP 芯片、擦除 Flash 和烧录固件。
 - 提供设备信息、Wi-Fi 配网、I²C 扫描、GPIO、PWM 和 RTC 时间工具。
+- 提供 ADC 采样示波器前端演示，使用模拟读数展示波形及最大值、最小值、平均值，无需连接设备。
 - 浏览和编辑设备上的 MicroPython BTree 数据库，支持 UTF-8 与十六进制数据。
 - 使用 Vue Router 管理工作区，每个项目工具和调试工具都有独立访问地址。
 - 检测 CH9329 多媒体键盘固件，读取和编辑 BTree 预设。

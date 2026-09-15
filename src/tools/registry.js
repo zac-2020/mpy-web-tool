@@ -1,4 +1,5 @@
 const DeviceInfoView = () => import("../views/tools/debug/DeviceInfoView.vue")
+const AdcOscilloscopeView = () => import("../views/tools/debug/AdcOscilloscopeView.vue")
 const BtreeDatabaseView = () => import("../views/tools/debug/BtreeDatabaseView.vue")
 const GpioDebuggerView = () => import("../views/tools/debug/GpioDebuggerView.vue")
 const I2cScannerView = () => import("../views/tools/debug/I2cScannerView.vue")
@@ -20,6 +21,17 @@ async function prepareCh9329Keyboard(session) {
 
 // 每个项目配置工具在这里声明元数据和界面组件。
 export const tools = [
+  {
+    id: "adc-oscilloscope",
+    name: "ADC 采样示波器",
+    description: "用模拟 ADC 读数演示采样波形和统计值。",
+    group: "debug",
+    category: "硬件调试",
+    deviceType: "无需连接设备",
+    protocol: "前端演示",
+    demo: true,
+    component: AdcOscilloscopeView,
+  },
   {
     id: "btree-database",
     name: "BTree 数据库",

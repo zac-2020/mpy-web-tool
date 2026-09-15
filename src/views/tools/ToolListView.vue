@@ -20,6 +20,7 @@ const emit = defineEmits(["open-tool"])
             <template #header>
               <el-space>
                 <el-tag size="small">{{ tool.category }}</el-tag>
+                <el-tag v-if="tool.demo" size="small" type="warning">演示</el-tag>
                 <strong>{{ tool.name }}</strong>
               </el-space>
             </template>
