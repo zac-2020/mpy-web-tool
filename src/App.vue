@@ -45,6 +45,12 @@ const scriptInput = ref(null)
 const deviceFiles = ref([])
 const selectedDeviceFile = ref("")
 const loadingDeviceFiles = ref(false)
+const deviceEntryEnabled = computed({
+  get: () => preferences.deviceEntryEnabled,
+  set: (value) => savePreference("deviceEntryEnabled", value),
+})
+const deviceEntryName = ref(preferences.deviceEntryName)
+const validDeviceEntryName = computed(() => /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(deviceEntryName.value))
 const showConnectionSettings = ref(false)
 const terminalSize = ref(preferences.terminalHeight + "%")
 const appVersion = __APP_VERSION__
@@ -88,6 +94,9 @@ watch(() => preferences.terminalExpanded, (value) => {
 
 watch(() => preferences.terminalHeight, (value) => {
   terminalSize.value = value + "%"
+})
+watch(deviceEntryName, (value) => {
+  if (validDeviceEntryName.value) savePreference("deviceEntryName", value)
 })
 function selectNavigationStyle(style) {
   navigationStyle.value = writeLayoutStyle(style)
@@ -280,7 +289,7 @@ async function executeDeviceFile() {
   if (!connected.value || !selectedDeviceFile.value) return
   terminalExpanded.value = true
   try {
-    await session.executeFile(selectedDeviceFile.value)
+    await session.executeFile(selectedDeviceFile.value, deviceEntryEnabled.value ? deviceEntryName.value : null)
     notifySuccess(`${selectedDeviceFile.value} 已启动`, "运行设备文件")
     terminal.value?.focus()
   } catch (error) {
@@ -467,6 +476,17 @@ function loadScript(event) {
               <option value="" disabled>{{ deviceFiles.length ? '请选择文件' : '点击刷新文件开始扫描' }}</option>
               <option v-for="file in deviceFiles" :key="file" :value="file">{{ file }}</option>
             </select>
+            <el-switch v-model="deviceEntryEnabled" active-text="调用入口函数" inactive-text="仅导入模块" />
+            <label for="device-entry-name">入口函数</label>
+            <input
+              id="device-entry-name"
+              v-model="deviceEntryName"
+              type="text"
+              maxlength="64"
+              placeholder="start"
+              :disabled="!deviceEntryEnabled"
+              :aria-invalid="deviceEntryEnabled && !validDeviceEntryName"
+            />
             <p>文件将在普通 REPL 中启动，输出持续显示在终端；长时间运行的程序可用 Ctrl-C 中断。</p>
           </div>
 
@@ -476,7 +496,7 @@ function loadScript(event) {
             <button
               type="button"
               class="primary"
-              :disabled="!connected || (runnerMode === 'snippet' ? !scriptCode.trim() : !selectedDeviceFile)"
+              :disabled="!connected || (runnerMode === 'snippet' ? !scriptCode.trim() : (!selectedDeviceFile || (deviceEntryEnabled && !validDeviceEntryName)))"
               @click="runnerMode === 'snippet' ? executeScript() : executeDeviceFile()"
             >
               {{ runnerMode === 'snippet' ? '执行' : '运行文件' }}

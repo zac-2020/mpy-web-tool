@@ -10,6 +10,8 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   transportType: "serial",
   baudRate: 115200,
   setControlSignals: true,
+  deviceEntryEnabled: false,
+  deviceEntryName: "start",
   firmwareBaudRate: 460800,
   firmwareEraseAll: true,
   firmwareCompress: true,
@@ -40,8 +42,11 @@ export function normalizePreferences(value = {}) {
   for (const [key, allowed] of Object.entries(choices)) {
     if (allowed.includes(value[key])) next[key] = value[key]
   }
-  for (const key of ["terminalExpanded", "terminalAutoScroll", "setControlSignals", "firmwareEraseAll", "firmwareCompress", "confirmTextRequired"]) {
+  for (const key of ["terminalExpanded", "terminalAutoScroll", "setControlSignals", "deviceEntryEnabled", "firmwareEraseAll", "firmwareCompress", "confirmTextRequired"]) {
     if (typeof value[key] === "boolean") next[key] = value[key]
+  }
+  if (typeof value.deviceEntryName === "string" && value.deviceEntryName.length <= 64 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value.deviceEntryName)) {
+    next.deviceEntryName = value.deviceEntryName
   }
   next.terminalHeight = numberInRange(value.terminalHeight, next.terminalHeight, 20, 70)
   next.terminalFontSize = numberInRange(value.terminalFontSize, next.terminalFontSize, 10, 22)

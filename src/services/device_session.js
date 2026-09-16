@@ -277,16 +277,19 @@ export class DeviceSession {
     })
   }
 
-  async executeFile(path) {
+  async executeFile(path, entryName = null) {
     const match = typeof path === "string" && path.match(/^\/(.+)\.(py|mpy)$/i)
     const parts = match?.[1].split("/")
     if (!parts?.every((part) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part))) {
       throw new Error("请选择有效的设备模块文件")
     }
+    if (entryName !== null && (typeof entryName !== "string" || entryName.length > 64 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entryName))) {
+      throw new Error("请输入有效的入口函数名")
+    }
     const moduleName = parts.join(".")
     const cachedModules = parts.map((_, index) => parts.slice(0, index + 1).join(".")).reverse()
     const importCommand = parts.length === 1 ? `import ${moduleName}` : `from ${parts.slice(0, -1).join(".")} import ${parts.at(-1)}`
-    const command = ["import sys", ...cachedModules.map((name) => `sys.modules.pop('${name}',None)`), importCommand].join(";")
+    const command = ["import sys", ...cachedModules.map((name) => `sys.modules.pop('${name}',None)`), importCommand, entryName && `${parts.at(-1)}.${entryName}()`].filter(Boolean).join(";")
 
     return this.runExclusive(async () => {
       this.rawActive = true

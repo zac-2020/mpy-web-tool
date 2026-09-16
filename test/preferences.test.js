@@ -8,11 +8,17 @@ test("本地偏好会校验范围、保存有效值并忽略损坏数据", () =>
     terminalFontSize: 16,
     baudRate: 12345,
     notificationPosition: "top-left",
+    deviceEntryEnabled: true,
+    deviceEntryName: "launch",
   }), {
     ...DEFAULT_PREFERENCES,
     terminalFontSize: 16,
     notificationPosition: "top-left",
+    deviceEntryEnabled: true,
+    deviceEntryName: "launch",
   })
+
+  assert.equal(normalizePreferences({ deviceEntryName: "start()" }).deviceEntryName, "start")
 
   const values = new Map()
   const storage = {
@@ -20,7 +26,14 @@ test("本地偏好会校验范围、保存有效值并忽略损坏数据", () =>
     setItem: (key, value) => values.set(key, value),
   }
   savePreference("terminalHeight", 44, storage)
-  assert.equal(readPreferences(storage).terminalHeight, 44)
+  savePreference("deviceEntryEnabled", true, storage)
+  savePreference("deviceEntryName", "launch", storage)
+  assert.deepEqual(readPreferences(storage), {
+    ...DEFAULT_PREFERENCES,
+    terminalHeight: 44,
+    deviceEntryEnabled: true,
+    deviceEntryName: "launch",
+  })
 
   storage.setItem("mpy-web-tool:preferences", "{broken")
   assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES)

@@ -123,9 +123,11 @@ body .el-card > .el-card__body { background: #0f1a2a; }
 .runner-tabs button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }
 .device-file-runner { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 10px; padding: 16px 12px; border-block: 1px solid var(--border); background: #09101c; }
 .device-file-runner label { color: #dbeafe; font-size: 13px; font-weight: 650; }
-.device-file-runner select { width: 100%; min-height: 38px; padding: 7px 30px 7px 9px; color: #dbeafe; background: #111d2d; border: 1px solid #30445f; border-radius: 7px; outline: 0; font: 13px "Cascadia Code", Consolas, monospace; }
-.device-file-runner select:focus { border-color: var(--accent); }
-.device-file-runner select:disabled { opacity: .55; }
+.device-file-runner select, .device-file-runner input { width: 100%; min-height: 38px; padding: 7px 9px; color: #dbeafe; background: #111d2d; border: 1px solid #30445f; border-radius: 7px; outline: 0; font: 13px "Cascadia Code", Consolas, monospace; }
+.device-file-runner select { padding-right: 30px; }
+.device-file-runner select:focus, .device-file-runner input:focus { border-color: var(--accent); }
+.device-file-runner select:disabled, .device-file-runner input:disabled { opacity: .55; }
+.device-file-runner input[aria-invalid="true"] { border-color: #ef4444; }
 .device-file-runner p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .script-editor { width: 100%; min-height: 0; flex: 1; resize: none; padding: 10px; color: #dbeafe; background: #09101c; border: 0; border-block: 1px solid var(--border); outline: 0; font: 13px/1.55 "Cascadia Code", Consolas, monospace; }
 .script-editor:focus { box-shadow: inset 0 0 0 1px #14778e; }

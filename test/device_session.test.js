@@ -344,7 +344,7 @@ test("递归扫描设备中的 py 和 mpy 文件并排序", async () => {
   )
 })
 
-test("设备 mpy 文件清理模块缓存后在普通 REPL 中导入运行", async () => {
+test("设备文件清理模块缓存后可选择调用入口函数", async () => {
   class FriendlyTransport extends FakeTransport {
     async write(data) {
       await super.write(data)
@@ -368,6 +368,12 @@ test("设备 mpy 文件清理模块缓存后在普通 REPL 中导入运行", asy
   assert.match(command, /from debug import a/)
   assert.equal(activities[0].type, "command")
   assert.equal(activities.at(-1).type, "success")
+
+  await session.executeFile("/debug/a.mpy", "start")
+  assert.match(transport.writes.at(-1), /from debug import a;a\.start\(\)\r$/)
+
+  await session.executeFile("/demo1.py", "launch")
+  assert.match(transport.writes.at(-1), /import demo1;demo1\.launch\(\)\r$/)
 })
 
 test("设备文件运行拒绝无效模块路径和非 py、mpy 文件", async () => {
@@ -375,6 +381,7 @@ test("设备文件运行拒绝无效模块路径和非 py、mpy 文件", async (
   await assert.rejects(session.executeFile("main.py"), /有效的设备模块文件/)
   await assert.rejects(session.executeFile("/bad-name.mpy"), /有效的设备模块文件/)
   await assert.rejects(session.executeFile("/firmware.bin"), /有效的设备模块文件/)
+  await assert.rejects(session.executeFile("/main.py", "start()"), /有效的入口函数名/)
 })
 test("差异同步递归读取设备文件和状态清单", async () => {
   const session = {

@@ -1,5 +1,20 @@
 export const releaseNotes = [
   {
+    version: "0.5.1",
+    date: "2026-09-16",
+    title: "设备文件运行修复",
+    summary: "修复设备文件通过模块导入运行时无法按需调用程序入口的问题。",
+    sections: [
+      {
+        title: "Bug 修复",
+        items: [
+          "设备文件运行支持可选调用入口函数，默认入口为 start，并兼容 .py 和 .mpy 模块。",
+          "入口开关和函数名会自动记忆，同时校验入口名称以避免生成无效命令。",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-08-25",
     title: "BTree 数据库与交互体验升级",
