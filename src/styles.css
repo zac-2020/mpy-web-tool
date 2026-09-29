@@ -54,22 +54,6 @@ body .el-card > .el-card__body { background: #0f1a2a; }
 .topbar-menu { min-width: 0; flex: 1; margin: 0 12px; border-bottom: 0; background: transparent; }
 .topbar-menu.el-menu--horizontal { --el-menu-horizontal-height: 42px; }
 
-.release-notes { max-height: min(65vh, 620px); padding-right: 6px; overflow-y: auto; }
-.release-entry { padding: 2px 2px 8px; }
-.release-entry + .release-entry { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--border); }
-.release-entry header { display: flex; align-items: center; gap: 10px; }
-.release-entry header time { color: var(--muted); font-size: 12px; }
-.release-version { padding: 3px 8px; color: #a5f3fc; background: #103044; border: 1px solid #14778e; border-radius: 999px; font: 650 12px "Cascadia Code", Consolas, monospace; }
-.release-current { color: #86efac; font-size: 11px; font-weight: 650; }
-.release-entry h3 { margin: 12px 0 5px; font-size: 18px; }
-.release-entry p { margin: 0 0 16px; color: var(--muted); line-height: 1.6; }
-.release-entry section { margin-top: 14px; }
-.release-entry h4 { margin: 0 0 7px; color: #dbeafe; font-size: 13px; }
-.release-entry ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; color: #bdcbe0; line-height: 1.5; }
-.release-entry li::marker { color: var(--accent); }
-.release-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.release-dialog-footer > span { color: var(--muted); font-size: 12px; }
-
 .app-body, .main-workbench { min-width: 0; min-height: 0; }
 .app-body { flex: 1; }
 .workspace-sidebar { min-width: 0; overflow: hidden; background: #0b1421; border-right: 1px solid var(--border); }
@@ -94,6 +78,8 @@ body .el-card > .el-card__body { background: #0f1a2a; }
 .content { min-width: 0; min-height: 0; height: 100%; flex: 1; padding: 0; overflow: hidden; background: #09111d; }
 .terminal-collapsed > .el-splitter-panel:first-child { flex-basis: calc(100% - 41px) !important; }
 .terminal-collapsed > .el-splitter-panel:last-child { flex-basis: 41px !important; }
+.terminal-maximized > .el-splitter-panel:first-child { flex-basis: 240px !important; }
+.terminal-maximized > .el-splitter-panel:last-child { flex-basis: calc(100% - 240px) !important; }
 .dock-actions button, .script-runner button { min-height: 30px; padding: 5px 11px; color: #b9c8da; background: transparent; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
 .dock-actions button:hover, .script-runner button:hover { color: #effbff; background: #18253a; border-color: #30445f; }
 .dock-actions button.active { color: #a5f3fc; background: #103044; border-color: #14778e; }

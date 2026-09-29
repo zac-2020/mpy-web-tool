@@ -37,6 +37,7 @@ const setControlSignals = computed({
 const webreplAddress = ref("192.168.4.1")
 const webreplPassword = ref("")
 const terminalExpanded = ref(preferences.terminalExpanded)
+const terminalMaximized = ref(false)
 const navigationStyle = ref(readLayoutStyle())
 const showRunner = ref(false)
 const runnerMode = ref("snippet")
@@ -90,6 +91,7 @@ function navigateWorkspace(workspaceId) {
 
 watch(() => preferences.terminalExpanded, (value) => {
   terminalExpanded.value = value
+  if (!value) terminalMaximized.value = false
 })
 
 watch(() => preferences.terminalHeight, (value) => {
@@ -100,6 +102,16 @@ watch(deviceEntryName, (value) => {
 })
 function selectNavigationStyle(style) {
   navigationStyle.value = writeLayoutStyle(style)
+}
+
+function toggleTerminalExpanded() {
+  terminalExpanded.value = !terminalExpanded.value
+  terminalMaximized.value = false
+}
+
+function toggleTerminalMaximized() {
+  terminalExpanded.value = true
+  terminalMaximized.value = !terminalMaximized.value
 }
 
 
@@ -379,7 +391,13 @@ function loadScript(event) {
       </el-aside>
 
       <el-container class="main-workbench" direction="vertical">
-        <el-splitter :class="{ 'terminal-collapsed': !terminalExpanded }" layout="vertical">
+        <el-splitter
+          :class="{
+            'terminal-collapsed': !terminalExpanded,
+            'terminal-maximized': terminalExpanded && terminalMaximized,
+          }"
+          layout="vertical"
+        >
           <el-splitter-panel :min="240">
             <el-main class="content">
               <RouterView v-slot="{ Component, route: activeRoute }">
@@ -400,7 +418,6 @@ function loadScript(event) {
                   @update:navigation-style="selectNavigationStyle"
                 />
                 <component
-                <component
                   :is="Component"
                   v-else-if="activeRoute.meta.workspace === 'about'"
                 />
@@ -418,11 +435,11 @@ function loadScript(event) {
             :size="terminalExpanded ? terminalSize : 41"
             :min="terminalExpanded ? 160 : 41"
             :max="terminalExpanded ? '70%' : 41"
-            :resizable="terminalExpanded"
-            @update:size="terminalExpanded && (terminalSize = $event)"
+            :resizable="terminalExpanded && !terminalMaximized"
+            @update:size="terminalExpanded && !terminalMaximized && (terminalSize = $event)"
           >
             <section class="terminal-dock">
-      <header class="terminal-dock-header" @dblclick="terminalExpanded = !terminalExpanded">
+      <header class="terminal-dock-header" @dblclick="toggleTerminalExpanded">
         <div class="terminal-title">
           <span :class="['status-dot', { online: connected }]"></span>
           <strong>设备终端</strong>
@@ -434,7 +451,10 @@ function loadScript(event) {
           <button type="button" :class="{ active: showRunner }" @click="terminalExpanded = true; showRunner = !showRunner">执行代码</button>
           <button type="button" @click="scrollTerminalToBottom">到底部</button>
           <button type="button" @click="terminal?.clear()">清屏</button>
-          <button type="button" :aria-expanded="terminalExpanded" @click="terminalExpanded = !terminalExpanded">
+          <button type="button" :aria-pressed="terminalMaximized" @click="toggleTerminalMaximized">
+            {{ terminalMaximized ? '还原' : '最大化' }}
+          </button>
+          <button type="button" :aria-expanded="terminalExpanded" @click="toggleTerminalExpanded">
             {{ terminalExpanded ? '收起' : '展开' }}
           </button>
         </div>

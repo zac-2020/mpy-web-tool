@@ -58,6 +58,13 @@ test("设置页面使用独立工作区路由", () => {
   assert.equal(typeof settings.component, "function")
 })
 
+test("关于与版本页面使用独立工作区路由", () => {
+  const about = routeAt("/about")
+  assert.equal(about.name, "about")
+  assert.equal(about.meta.workspace, "about")
+  assert.equal(typeof about.component, "function")
+})
+
 test("页面导航不会要求自动收起设备终端", () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   for (const route of router.getRoutes()) {
