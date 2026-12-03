@@ -49,7 +49,7 @@ test("normalizeSourceConfig 支持单文件简写与多分区配置并校验非�
   }), /非法路径字符/)
 })
 
-test("syncFirmwareCatalog 下载镜像、生成同源 catalog/manifest 并支持本地缓存复用", async () => {
+test("syncFirmwareCatalog 下载镜像、生成同源 catalog 并支持本地缓存与已有镜像复用", async () => {
   const workDir = await mkdtemp(path.join(os.tmpdir(), "mpy-sync-test-"))
   try {
     const payloadA = Buffer.from([0xe9, 0x02, 0x00, 0x10, 0x55, 0xaa, 0x11, 0x22])
@@ -109,12 +109,9 @@ test("syncFirmwareCatalog 下载镜像、生成同源 catalog/manifest 并支持
     assert.equal(catalog.firmwares[0].totalSize, payloadA.length + payloadB.length)
     assert.equal(catalog.firmwares[0].parts[0].path, "/firmware/images/esp32c3/c3-demo/boot.bin")
     assert.equal(catalog.firmwares[0].parts[0].sha256, shaA)
+    assert.equal(catalog.firmwares[0].manifestPath, undefined)
 
-    const manifest = JSON.parse(await readFile(path.join(outputDir, "manifests", "c3-demo.json"), "utf8"))
-    assert.equal(manifest.builds[0].parts.length, 2)
-    assert.equal(manifest.builds[0].parts[1].offset, 0x10000)
-
-    // 二次运行应完全命中缓存，不发起任何网络请求
+    // 二次运行应完全命中缓存，不发起任何网络请求且不改写 generatedAt
     const second = await syncFirmwareCatalog({
       sourcePath,
       outputDir,
@@ -127,6 +124,22 @@ test("syncFirmwareCatalog 下载镜像、生成同源 catalog/manifest 并支持
 
     assert.equal(second.stats.downloaded, 0)
     assert.equal(second.stats.cached, 2)
+    assert.equal(second.catalog.generatedAt, catalog.generatedAt)
+
+    // 删除 .cache 元数据（模拟全新 git clone / Docker 构建），仅凭仓库已有 catalog.json 和 .bin 也应直接复用不重下
+    await rm(cacheMetaPath, { force: true })
+    const third = await syncFirmwareCatalog({
+      sourcePath,
+      outputDir,
+      cacheMetaPath,
+      fetchImpl: async () => {
+        throw new Error("should not fetch when committed binaries match catalog.json")
+      },
+      logger: { log() {} },
+    })
+    assert.equal(third.stats.downloaded, 0)
+    assert.equal(third.stats.cached, 2)
+    assert.equal(third.catalog.generatedAt, catalog.generatedAt)
 
     // 移除固件项后重新同步应清理旧缓存文件
     await writeFile(sourcePath, JSON.stringify({
@@ -249,9 +262,10 @@ test("syncFirmwareCatalog 支持多 URL 依次回退，并在全部失败时禁�
     const failedItem = result.catalog.firmwares.find((item) => item.id === "all-failed")
     assert.equal(okItem.available, true)
     assert.equal(okItem.totalSize, okPayload.length)
+    assert.equal(okItem.parts[0].upstreamUrl, undefined)
     assert.equal(failedItem.available, false)
     assert.equal(failedItem.totalSize, 0)
-    assert.match(failedItem.unavailableReason, /拉取失败/)
+    assert.equal(failedItem.unavailableReason, undefined)
   } finally {
     await rm(workDir, { recursive: true, force: true })
   }

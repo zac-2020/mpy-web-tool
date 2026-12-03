@@ -172,14 +172,43 @@ async function readExistingFileMeta(filePath) {
   }
 }
 
-async function readCacheMeta(cacheFilePath) {
+async function readJsonFile(filePath, fallback = {}) {
   try {
-    const raw = await readFile(cacheFilePath, "utf8")
+    const raw = await readFile(filePath, "utf8")
     const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === "object" ? parsed : {}
+    return parsed && typeof parsed === "object" ? parsed : fallback
   } catch {
-    return {}
+    return fallback
   }
+}
+
+function indexPreviousCatalogParts(previousCatalog) {
+  const index = new Map()
+  const list = Array.isArray(previousCatalog?.firmwares) ? previousCatalog.firmwares : []
+  for (const fw of list) {
+    const parts = Array.isArray(fw?.parts) ? fw.parts : []
+    for (const part of parts) {
+      if (!part?.available || !part?.sha256 || !part?.fileName) continue
+      const key = path.posix.join("images", String(fw.chip || ""), String(fw.id || ""), String(part.fileName))
+      index.set(key, {
+        upstreamUrl: part.upstreamUrl || "",
+        size: Number(part.size) || 0,
+        sha256: String(part.sha256).toLowerCase(),
+      })
+    }
+  }
+  return index
+}
+
+async function writeFileIfChanged(filePath, content) {
+  try {
+    const current = await readFile(filePath, "utf8")
+    if (current === content) return false
+  } catch {
+    // 文件尚不存在，直接写入
+  }
+  await writeFile(filePath, content, "utf8")
+  return true
 }
 
 async function downloadBinary(url, fetchImpl, timeoutMs) {
@@ -254,11 +283,12 @@ export async function syncFirmwareCatalog({
   const config = normalizeSourceConfig(rawConfig)
 
   await mkdir(outputDir, { recursive: true })
-  const manifestsDir = path.join(outputDir, "manifests")
-  await mkdir(manifestsDir, { recursive: true })
   await mkdir(path.dirname(cacheMetaPath), { recursive: true })
 
-  const previousCache = await readCacheMeta(cacheMetaPath)
+  const catalogPath = path.join(outputDir, "catalog.json")
+  const previousCache = await readJsonFile(cacheMetaPath, {})
+  const previousCatalog = await readJsonFile(catalogPath, null)
+  const previousCatalogParts = indexPreviousCatalogParts(previousCatalog)
   const nextCache = {}
 
   const stats = { downloaded: 0, cached: 0, skippedMissing: 0, failed: 0 }
@@ -276,42 +306,27 @@ export async function syncFirmwareCatalog({
 
       const existing = await readExistingFileMeta(targetPath)
       const cachedRecord = previousCache[relativeKey]
+      const catalogRecord = previousCatalogParts.get(relativeKey)
 
       let resolved = null
-      if (!force && existing) {
-        if (part.expectedSha256) {
-          if (existing.sha256 === part.expectedSha256) {
-            resolved = {
-              ...existing,
-              resolvedUrl: cachedRecord?.resolvedUrl || part.url,
-              etag: cachedRecord?.etag ?? null,
-              lastModified: cachedRecord?.lastModified ?? null,
-              source: "cache",
-            }
-          }
-        } else if (skipDownload) {
+      if (!force && existing && existing.size > 0) {
+        if (!part.expectedSha256 || existing.sha256 === part.expectedSha256) {
           resolved = {
             ...existing,
-            resolvedUrl: cachedRecord?.resolvedUrl || part.url,
-            source: "cache",
-          }
-        } else if (isCacheRecordMatchingPart(cachedRecord, existing, part)) {
-          resolved = {
-            ...existing,
-            resolvedUrl: cachedRecord.resolvedUrl || cachedRecord.upstreamUrl || part.url,
-            etag: cachedRecord.etag ?? null,
-            lastModified: cachedRecord.lastModified ?? null,
-            source: "cache",
+            resolvedUrl: cachedRecord?.resolvedUrl || catalogRecord?.upstreamUrl || part.url,
+            etag: cachedRecord?.etag ?? null,
+            lastModified: cachedRecord?.lastModified ?? null,
+            source: cachedRecord ? "cache" : "local",
           }
         }
       }
 
       if (resolved) {
         stats.cached += 1
-        logger.log?.(`[firmware] 复用本地缓存: ${relativeKey} (${resolved.size} B)`)
+        const label = resolved.source === "local" ? "复用已有镜像文件" : "复用本地缓存"
+        logger.log?.(`[firmware] ${label}: ${relativeKey} (${resolved.size} B)`)
       } else if (skipDownload) {
         available = false
-        unavailableReason ||= "离线模式跳过下载，本地尚未缓存该固件文件"
         stats.skippedMissing += 1
         logger.log?.(`[firmware] 离线跳过（本地不存在）: ${relativeKey}`)
       } else {
@@ -319,7 +334,6 @@ export async function syncFirmwareCatalog({
           const message = "当前 Node 环境不支持 fetch，无法下载固件"
           if (strict) throw new Error(message)
           available = false
-          unavailableReason ||= message
           stats.failed += 1
         } else {
           try {
@@ -345,7 +359,6 @@ export async function syncFirmwareCatalog({
           } catch (error) {
             if (strict) throw error
             available = false
-            unavailableReason ||= `构建时拉取失败，已自动禁用：${error.message}`
             stats.failed += 1
             logger.warn?.(`[firmware] 警告：${firmware.id}/${part.fileName} 拉取失败，已禁用该镜像（不阻塞部署）：${error.message}`)
           }
@@ -370,34 +383,11 @@ export async function syncFirmwareCatalog({
         offsetNumber: part.offsetNumber,
         fileName: part.fileName,
         path: publicPath,
-        upstreamUrl: part.upstreamUrl,
         size: resolved ? resolved.size : 0,
         sha256: resolved ? resolved.sha256 : (part.expectedSha256 || ""),
         available: Boolean(resolved),
       })
     }
-
-    const manifestFileName = `${firmware.id}.json`
-    const manifestPath = buildPublicPath(publicBasePath, "manifests", manifestFileName)
-    const manifest = {
-      name: firmware.name,
-      version: firmware.version,
-      chipFamily: firmware.chipFamily,
-      available,
-      builds: [
-        {
-          chipFamily: firmware.chipFamily,
-          parts: catalogParts.map((part) => ({
-            path: part.path,
-            offset: part.offsetNumber,
-            offsetHex: part.offset,
-            size: part.size,
-            sha256: part.sha256,
-          })),
-        },
-      ],
-    }
-    await writeFile(path.join(manifestsDir, manifestFileName), `${JSON.stringify(manifest, null, 2)}\n`, "utf8")
 
     catalogFirmwares.push({
       id: firmware.id,
@@ -410,26 +400,32 @@ export async function syncFirmwareCatalog({
       releaseDate: firmware.releaseDate,
       description: firmware.description,
       flashOptions: firmware.flashOptions,
-      manifestPath,
       available,
-      ...(unavailableReason ? { unavailableReason } : {}),
       totalSize: available ? catalogParts.reduce((total, item) => total + item.size, 0) : 0,
       parts: catalogParts,
     })
   }
 
+  const unchangedCatalogPayload = previousCatalog
+    && previousCatalog.schemaVersion === config.schemaVersion
+    && JSON.stringify(previousCatalog.chips) === JSON.stringify(config.chips)
+    && JSON.stringify(previousCatalog.firmwares) === JSON.stringify(catalogFirmwares)
+
   const catalog = {
     schemaVersion: config.schemaVersion,
-    generatedAt: new Date().toISOString(),
+    generatedAt: unchangedCatalogPayload && previousCatalog.generatedAt
+      ? previousCatalog.generatedAt
+      : new Date().toISOString(),
     chips: config.chips,
     firmwares: catalogFirmwares,
   }
 
-  await writeFile(path.join(outputDir, "catalog.json"), `${JSON.stringify(catalog, null, 2)}\n`, "utf8")
+  await writeFileIfChanged(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`)
   await writeFile(cacheMetaPath, `${JSON.stringify(nextCache, null, 2)}\n`, "utf8")
 
-  // 清理已移除的旧缓存记录对应的残留文件（若不在新配置中）
-  for (const oldKey of Object.keys(previousCache)) {
+  // 清理已移除的旧镜像文件（来自缓存记录或旧 catalog）
+  const staleKeys = new Set([...Object.keys(previousCache), ...previousCatalogParts.keys()])
+  for (const oldKey of staleKeys) {
     if (!nextCache[oldKey]) {
       const stalePath = path.join(outputDir, ...oldKey.split("/"))
       await rm(stalePath, { force: true }).catch(() => {})

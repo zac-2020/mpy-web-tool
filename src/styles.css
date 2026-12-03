@@ -301,8 +301,6 @@ body .el-card > .el-card__body { background: var(--surface-card); }
 .device-info-table { margin-top: 12px; }
 .device-info-table .el-table__cell:first-child { color: var(--muted); }
 .official-firmware { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: 8px; }
-.official-firmware-link { align-self: flex-start; max-width: 100%; }
-.official-firmware-link .el-link__inner { min-width: 0; overflow-wrap: anywhere; word-break: break-all; white-space: normal; }
 .preset-category-bar { margin-bottom: 12px; }
 .preset-empty-state { display: flex; min-height: 160px; align-items: center; justify-content: center; }
 .preset-list { display: flex; flex-direction: column; gap: 10px; }
@@ -324,7 +322,6 @@ body .el-card > .el-card__body { background: var(--surface-card); }
 .preset-detail-desc .el-descriptions__label { width: 84px; white-space: nowrap; }
 .preset-section-label { color: var(--muted); font-size: 12px; font-weight: 600; }
 .hash-code { font-family: "Cascadia Code", monospace; font-size: 11px; color: var(--hash-text); }
-.preset-source-links { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: 8px; }
 .preset-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
 .address-sync-alert, .address-warning-alert { margin-top: 10px; }
 .firmware-dropzone { display: flex; min-height: 92px; align-items: center; justify-content: center; flex-direction: column; gap: 5px; padding: 16px; color: var(--dropzone-text); background: var(--dropzone-bg); border: 1px dashed var(--border-dashed); border-radius: 9px; cursor: pointer; transition: .15s ease; }

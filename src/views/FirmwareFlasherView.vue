@@ -33,7 +33,6 @@ function report(type, message = "", content = "") {
 const activeMode = ref("preset")
 const catalogLoading = ref(false)
 const catalogError = ref("")
-const catalogGeneratedAt = ref("")
 const chips = ref([...DEFAULT_CHIPS])
 const firmwares = ref([])
 const selectedChipId = ref(DEFAULT_CHIPS[0]?.id || "")
@@ -56,7 +55,6 @@ const progress = ref(0)
 const progressDetail = ref("")
 const chip = ref("")
 const deviceInfo = ref(null)
-const presetConfirmRef = ref(null)
 
 let flasher = null
 let downloadAbortController = null
@@ -177,7 +175,6 @@ async function fetchCatalog() {
     const data = await loadFirmwareCatalog()
     if (data.chips.length) chips.value = data.chips
     firmwares.value = data.firmwares
-    catalogGeneratedAt.value = data.generatedAt || ""
     if (!chips.value.some((item) => item.id === selectedChipId.value)) {
       selectedChipId.value = chips.value[0].id
     }
@@ -534,7 +531,6 @@ onBeforeUnmount(() => {
 
         <ConfirmDialog
           v-if="activeMode === 'preset'"
-          ref="presetConfirmRef"
           title="确认烧录预制镜像"
           :message="presetFlashConfirmation"
           confirm-button-text="下载并烧录"
@@ -716,7 +712,7 @@ onBeforeUnmount(() => {
                     <div class="preset-item-meta">
                       <span>偏移 {{ item.parts.map((part) => part.offset).join(" / ") }}</span>
                       <span v-if="item.available">{{ formatBytes(item.totalSize) }}</span>
-                      <el-text v-else type="danger" size="small">已禁用（未就绪）</el-text>
+                      <el-text v-else type="info" size="small">暂不可用</el-text>
                       <span v-if="item.releaseDate">{{ item.releaseDate }}</span>
                     </div>
                   </button>
@@ -745,8 +741,8 @@ onBeforeUnmount(() => {
 
                   <el-alert
                     v-if="!selectedPreset.available"
-                    :title="selectedPreset.unavailableReason || '当前构建未包含该固件的本地静态文件，该镜像已禁用；可重新同步或通过下方上游链接手动下载。'"
-                    type="warning"
+                    title="该镜像暂不可用"
+                    type="info"
                     show-icon
                     :closable="false"
                   />
@@ -775,31 +771,7 @@ onBeforeUnmount(() => {
                     </el-table-column>
                   </el-table>
 
-                  <div class="preset-source-links">
-                    <el-link
-                      v-if="selectedPreset.parts.at(-1)?.upstreamUrl"
-                      class="official-firmware-link"
-                      type="primary"
-                      :href="selectedPreset.parts.at(-1).upstreamUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      上游固件地址：{{ selectedPreset.parts.at(-1).upstreamUrl }}
-                    </el-link>
-                    <el-text v-if="catalogGeneratedAt" type="info" size="small">
-                      目录生成时间：{{ catalogGeneratedAt.slice(0, 19).replace('T', ' ') }} UTC
-                    </el-text>
-                  </div>
-
                   <div class="preset-detail-actions">
-                    <el-button
-                      type="primary"
-                      :disabled="!serialPortAvailable || !supported || !selectedPreset.available || busy"
-                      :loading="operation === 'flash-preset'"
-                      @click="presetConfirmRef?.open()"
-                    >
-                      一键下载并烧录
-                    </el-button>
                     <el-button
                       plain
                       :disabled="!selectedPreset.available || busy"

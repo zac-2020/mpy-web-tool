@@ -250,7 +250,7 @@ export async function downloadPresetImages(firmware, { fetchImpl = globalThis.fe
   const parts = Array.isArray(firmware?.parts) ? firmware.parts : []
   if (!parts.length) throw new Error("预制固件缺少镜像分区配置")
   if (firmware.available === false) {
-    throw new Error("该预制固件尚未同步到本地静态目录，请重新执行构建同步或使用上游链接手动下载")
+    throw new Error("该预制镜像暂不可用")
   }
 
   const expectedTotal = parts.reduce((sum, part) => sum + (Number(part.size) || 0), 0)
