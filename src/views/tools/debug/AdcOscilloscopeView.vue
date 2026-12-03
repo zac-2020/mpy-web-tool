@@ -48,10 +48,10 @@ generateDemo()
         <template #header><el-space><strong>采样波形</strong><el-tag type="warning" size="small">演示</el-tag></el-space></template>
         <el-text type="info">GPIO {{ result.pin }} · {{ result.samples.length }} 点 · 间隔 {{ result.intervalMs }} 毫秒</el-text>
         <svg class="adc-waveform" viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" aria-label="模拟 ADC 采样波形">
-          <line x1="24" y1="72" x2="976" y2="72" stroke="#30445f" />
-          <line x1="24" y1="120" x2="976" y2="120" stroke="#30445f" />
-          <line x1="24" y1="168" x2="976" y2="168" stroke="#30445f" />
-          <polyline :points="waveformPoints" fill="none" stroke="#67e8f9" stroke-width="2" vector-effect="non-scaling-stroke" />
+          <line x1="24" y1="72" x2="976" y2="72" stroke="var(--waveform-grid)" />
+          <line x1="24" y1="120" x2="976" y2="120" stroke="var(--waveform-grid)" />
+          <line x1="24" y1="168" x2="976" y2="168" stroke="var(--waveform-grid)" />
+          <polyline :points="waveformPoints" fill="none" stroke="var(--waveform-stroke)" stroke-width="2" vector-effect="non-scaling-stroke" />
         </svg>
         <el-descriptions :column="4" border class="adc-statistics">
           <el-descriptions-item label="采样点数">{{ result.samples.length }}</el-descriptions-item>
@@ -65,6 +65,6 @@ generateDemo()
 </template>
 
 <style scoped>
-.adc-waveform { display: block; width: 100%; height: 260px; margin-top: 12px; background: #0b1522; border: 1px solid #30445f; border-radius: 8px; }
+.adc-waveform { display: block; width: 100%; height: 260px; margin-top: 12px; background: var(--waveform-bg); border: 1px solid var(--border-strong); border-radius: 8px; }
 .adc-statistics { margin-top: 14px; }
 </style>

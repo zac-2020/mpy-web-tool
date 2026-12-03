@@ -2,10 +2,12 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Terminal } from "@xterm/xterm"
 import { FitAddon } from "@xterm/addon-fit"
+import { TERMINAL_THEMES } from "../theme.js"
 
 const props = defineProps({
   fontSize: { type: Number, default: 14 },
   autoScroll: { type: Boolean, default: true },
+  theme: { type: String, default: "dark" },
 })
 
 const emit = defineEmits(["input"])
@@ -32,12 +34,7 @@ onMounted(() => {
     convertEol: false,
     fontFamily: "JetBrains Mono, Cascadia Code, Consolas, monospace",
     fontSize: props.fontSize,
-    theme: {
-      background: "#09101c",
-      foreground: "#dbeafe",
-      cursor: "#22d3ee",
-      selectionBackground: "#164e63",
-    },
+    theme: { ...(TERMINAL_THEMES[props.theme] || TERMINAL_THEMES.dark) },
   })
   fitAddon = new FitAddon()
   terminal.loadAddon(fitAddon)
@@ -65,6 +62,11 @@ watch(() => props.fontSize, (fontSize) => {
   if (!terminal) return
   terminal.options.fontSize = fontSize
   fitAddon?.fit()
+})
+
+watch(() => props.theme, (theme) => {
+  if (!terminal) return
+  terminal.options.theme = { ...(TERMINAL_THEMES[theme] || TERMINAL_THEMES.dark) }
 })
 
 onBeforeUnmount(() => {

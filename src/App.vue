@@ -8,6 +8,7 @@ import { preferences, savePreference } from "./preferences.js"
 import { DeviceSession } from "./services/device_session.js"
 import { FileService } from "./services/file_service.js"
 import { notifyError, notifySuccess } from "./services/notification.js"
+import { nextThemeMode, resolvedTheme } from "./theme.js"
 import { WebSerialTransport } from "./transports/web_serial.js"
 import { WebReplTransport } from "./transports/webrepl.js"
 
@@ -82,6 +83,22 @@ const workspaceGroups = [
 ]
 const unsubscribers = []
 const workspaces = workspaceGroups.flatMap((group) => group.items)
+
+const themeModeLabel = computed(() => {
+  if (preferences.themeMode === "light") return "☀ 浅色"
+  if (preferences.themeMode === "dark") return "☾ 深色"
+  return "◐ 自动"
+})
+const themeModeTooltip = computed(() => {
+  const modeText = preferences.themeMode === "auto"
+    ? `自动（当前${resolvedTheme.value === "dark" ? "深色" : "浅色"}）`
+    : (preferences.themeMode === "dark" ? "深色" : "浅色")
+  return `主题：${modeText}，点击切换`
+})
+
+function cycleThemeMode() {
+  savePreference("themeMode", nextThemeMode(preferences.themeMode))
+}
 
 function navigateWorkspace(workspaceId) {
   const workspace = workspaces.find((item) => item.id === workspaceId)
@@ -344,6 +361,9 @@ function loadScript(event) {
       </el-menu>
       <el-space>
         <el-tag :type="connected ? 'success' : 'info'" effect="plain">{{ deviceSummary }}</el-tag>
+        <el-tooltip :content="themeModeTooltip" placement="bottom">
+          <el-button plain @click="cycleThemeMode">{{ themeModeLabel }}</el-button>
+        </el-tooltip>
         <el-button plain @click="showConnectionSettings = true">连接设置</el-button>
         <el-button
           v-if="transportType === 'serial'"
@@ -466,6 +486,7 @@ function loadScript(event) {
             ref="terminal"
             :font-size="preferences.terminalFontSize"
             :auto-scroll="preferences.terminalAutoScroll"
+            :theme="resolvedTheme"
             @input="sendTerminal"
           />
         </el-col>

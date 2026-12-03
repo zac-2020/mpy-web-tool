@@ -25,6 +25,15 @@ const set = (key, value) => savePreference(key, value)
           <el-form label-position="top">
             <el-row :gutter="16">
               <el-col :span="12">
+                <el-form-item label="主题模式">
+                  <el-radio-group :model-value="preferences.themeMode" @change="set('themeMode', $event)">
+                    <el-radio-button value="auto">跟随系统</el-radio-button>
+                    <el-radio-button value="light">浅色</el-radio-button>
+                    <el-radio-button value="dark">深色</el-radio-button>
+                  </el-radio-group>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
                 <el-form-item label="导航风格">
                   <el-radio-group :model-value="navigationStyle" @change="emit('update:navigationStyle', $event)">
                     <el-radio-button value="1">风格 1 · 左侧导航</el-radio-button>
@@ -38,6 +47,11 @@ const set = (key, value) => savePreference(key, value)
                 </el-form-item>
               </el-col>
               <el-col :span="12">
+                <el-form-item label="终端输出">
+                  <el-switch :model-value="preferences.terminalAutoScroll" active-text="自动滚动到底部" inactive-text="保持当前查看位置" @change="set('terminalAutoScroll', $event)" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
                 <el-form-item label="终端默认高度（%）">
                   <el-slider :model-value="preferences.terminalHeight" :min="20" :max="70" show-input @update:model-value="set('terminalHeight', $event)" />
                 </el-form-item>
@@ -45,11 +59,6 @@ const set = (key, value) => savePreference(key, value)
               <el-col :span="12">
                 <el-form-item label="终端字体大小">
                   <el-slider :model-value="preferences.terminalFontSize" :min="10" :max="22" show-input @update:model-value="set('terminalFontSize', $event)" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="24">
-                <el-form-item label="终端输出">
-                  <el-switch :model-value="preferences.terminalAutoScroll" active-text="自动滚动到底部" inactive-text="保持当前查看位置" @change="set('terminalAutoScroll', $event)" />
                 </el-form-item>
               </el-col>
             </el-row>

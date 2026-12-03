@@ -3,6 +3,7 @@ import { reactive } from "vue"
 const KEY = "mpy-web-tool:preferences"
 
 export const DEFAULT_PREFERENCES = Object.freeze({
+  themeMode: "auto",
   terminalExpanded: true,
   terminalHeight: 36,
   terminalFontSize: 14,
@@ -24,6 +25,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
 })
 
 const choices = {
+  themeMode: ["auto", "light", "dark"],
   transportType: ["serial", "webrepl"],
   baudRate: [9600, 115200, 460800],
   firmwareBaudRate: [115200, 460800, 921600],
