@@ -98,3 +98,6 @@
 - **构建与发版**：
   - 生产构建执行 `npm run build`（自动先运行 `sync:firmware` 生成固件目录清单，再执行 `vite build`）。
   - `package.json` 的 `version` 是唯一版本号来源（构建时注入 `__APP_VERSION__`）。升级版本号（`npm version x.y.z --no-git-tag-version`）时，必须在 `src/release_notes.js` 的 `releaseNotes` 数组顶部同步新增同版本的更新说明（`test/release_notes.test.js` 强制校验首位版本号一致且日期从新到旧排列）。
+- **版本更新记录（`src/release_notes.js`）编写规范**：
+  - **只写面向用户的内容**：聚焦功能的新增/变更、界面与使用体验区别、用户可感知的 Bug 修复。
+  - **禁止写入仓库与工程维护细节**：不得记录 `.gitignore`/`.dockerignore`、Docker/Compose 构建配置、Nginx/服务器底层配置细节、CI/CD 流水线、同步脚本实现、目录结构重构、依赖版本号、单元测试等与终端用户使用无关的改动。若底层配置改动解决了用户可感知的问题（如页面刷新 404 或旧版缓存），只从用户使用现象与结果的角度描述。
