@@ -1,8 +1,13 @@
 .git
 .idea
 .vscode
+.cache
+.vite
 node_modules
 coverage
 dist
+public/firmware
+tmp
 *.log
 .env
+.env.*

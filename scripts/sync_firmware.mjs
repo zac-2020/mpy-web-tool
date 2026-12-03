@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 const HEX_ADDRESS_RE = /^0x[0-9a-f]+$/i
 const SHA256_RE = /^[0-9a-f]{64}$/i
 const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/
+const DEFAULT_TIMEOUT_MS = 30000
 
 export function parseOffset(offset) {
   if (typeof offset === "number" && Number.isInteger(offset) && offset >= 0) {
@@ -38,6 +39,30 @@ export function deriveFileNameFromUrl(rawUrl) {
     throw new Error(`上游固件文件名必须以 .bin 结尾：${rawUrl}`)
   }
   return assertSafeSegment(baseName, "固件文件名")
+}
+
+function normalizePartUrls(part, firmwareId) {
+  const rawList = []
+  if (Array.isArray(part.urls)) rawList.push(...part.urls)
+  if (typeof part.url === "string" && part.url.trim()) rawList.push(part.url)
+
+  const urls = []
+  for (const item of rawList) {
+    if (typeof item !== "string" || !item.trim()) continue
+    const trimmed = item.trim()
+    try {
+      // 验证 URL 语法
+      new URL(trimmed)
+    } catch {
+      throw new Error(`固件 ${firmwareId} 包含无效下载地址：${trimmed}`)
+    }
+    if (!urls.includes(trimmed)) urls.push(trimmed)
+  }
+
+  if (!urls.length) {
+    throw new Error(`固件 ${firmwareId} 缺少上游下载 URL`)
+  }
+  return urls
 }
 
 export function normalizeSourceConfig(rawConfig) {
@@ -78,14 +103,18 @@ export function normalizeSourceConfig(rawConfig) {
 
     const rawParts = Array.isArray(entry.parts) && entry.parts.length
       ? entry.parts
-      : [{ offset: entry.offset ?? chip.defaultAddress, url: entry.url, fileName: entry.fileName, sha256: entry.sha256 }]
+      : [{
+          offset: entry.offset ?? chip.defaultAddress,
+          url: entry.url,
+          urls: entry.urls,
+          fileName: entry.fileName,
+          sha256: entry.sha256,
+        }]
 
     const parts = rawParts.map((part) => {
-      if (!part.url || typeof part.url !== "string") {
-        throw new Error(`固件 ${id} 缺少上游下载 URL`)
-      }
+      const urls = normalizePartUrls(part, id)
       const offset = parseOffset(part.offset ?? chip.defaultAddress)
-      const fileName = part.fileName ? assertSafeSegment(part.fileName, "固件文件名") : deriveFileNameFromUrl(part.url)
+      const fileName = part.fileName ? assertSafeSegment(part.fileName, "固件文件名") : deriveFileNameFromUrl(urls[0])
       const expectedSha256 = part.sha256 ? String(part.sha256).trim().toLowerCase() : null
       if (expectedSha256 && !SHA256_RE.test(expectedSha256)) {
         throw new Error(`固件 ${id} 的 sha256 格式无效：${part.sha256}`)
@@ -93,7 +122,9 @@ export function normalizeSourceConfig(rawConfig) {
       return {
         offset: offset.hex,
         offsetNumber: offset.value,
-        url: part.url.trim(),
+        url: urls[0],
+        urls,
+        upstreamUrl: urls.at(-1),
         fileName,
         expectedSha256,
       }
@@ -151,14 +182,17 @@ async function readCacheMeta(cacheFilePath) {
   }
 }
 
-async function downloadBinary(url, fetchImpl) {
-  const response = await fetchImpl(url, { redirect: "follow" })
+async function downloadBinary(url, fetchImpl, timeoutMs) {
+  const signal = timeoutMs > 0 && typeof AbortSignal?.timeout === "function"
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined
+  const response = await fetchImpl(url, { redirect: "follow", signal })
   if (!response.ok) {
-    throw new Error(`下载失败 (${response.status} ${response.statusText}): ${url}`)
+    throw new Error(`HTTP ${response.status} ${response.statusText || ""}`.trim())
   }
   const buffer = Buffer.from(await response.arrayBuffer())
   if (!buffer.byteLength) {
-    throw new Error(`下载到的固件为空文件：${url}`)
+    throw new Error("返回空文件")
   }
   return {
     buffer,
@@ -167,9 +201,41 @@ async function downloadBinary(url, fetchImpl) {
   }
 }
 
+async function downloadFromMirrors(part, { firmwareId, fetchImpl, timeoutMs, logger }) {
+  const errors = []
+  for (let index = 0; index < part.urls.length; index += 1) {
+    const candidateUrl = part.urls[index]
+    try {
+      logger.log?.(`[firmware] 正在下载 (${index + 1}/${part.urls.length}): ${candidateUrl}`)
+      const downloaded = await downloadBinary(candidateUrl, fetchImpl, timeoutMs)
+      const actualSha256 = sha256Buffer(downloaded.buffer)
+      if (part.expectedSha256 && actualSha256 !== part.expectedSha256) {
+        throw new Error(`SHA-256 校验失败（期望 ${part.expectedSha256}，实际 ${actualSha256}）`)
+      }
+      return {
+        ...downloaded,
+        sha256: actualSha256,
+        resolvedUrl: candidateUrl,
+      }
+    } catch (error) {
+      const reason = error?.message || String(error)
+      errors.push(`${candidateUrl} -> ${reason}`)
+      logger.warn?.(`[firmware] 镜像源失败 (${firmwareId}/${part.fileName}): ${candidateUrl} (${reason})`)
+    }
+  }
+  throw new Error(`所有下载地址均失败 (${errors.length} 个源)：${errors[0]}`)
+}
+
 function buildPublicPath(publicBasePath, ...segments) {
   const normalizedBase = `/${String(publicBasePath || "/firmware").replace(/^\/+|\/+$/g, "")}`
   return `${normalizedBase}/${segments.map((segment) => encodeURIComponent(segment)).join("/")}`
+}
+
+function isCacheRecordMatchingPart(cachedRecord, existing, part) {
+  if (!cachedRecord || !existing) return false
+  if (cachedRecord.sha256 !== existing.sha256 || cachedRecord.size !== existing.size) return false
+  const knownSourceUrl = cachedRecord.resolvedUrl || cachedRecord.upstreamUrl
+  return Boolean(knownSourceUrl && part.urls.includes(knownSourceUrl))
 }
 
 export async function syncFirmwareCatalog({
@@ -179,6 +245,8 @@ export async function syncFirmwareCatalog({
   publicBasePath = "/firmware",
   skipDownload = false,
   force = false,
+  strict = false,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
   fetchImpl = globalThis.fetch,
   logger = console,
 }) {
@@ -193,12 +261,13 @@ export async function syncFirmwareCatalog({
   const previousCache = await readCacheMeta(cacheMetaPath)
   const nextCache = {}
 
-  const stats = { downloaded: 0, cached: 0, skippedMissing: 0 }
+  const stats = { downloaded: 0, cached: 0, skippedMissing: 0, failed: 0 }
   const catalogFirmwares = []
 
   for (const firmware of config.firmwares) {
     const catalogParts = []
     let available = true
+    let unavailableReason = ""
 
     for (const part of firmware.parts) {
       const relativeKey = path.posix.join("images", firmware.chip, firmware.id, part.fileName)
@@ -212,17 +281,28 @@ export async function syncFirmwareCatalog({
       if (!force && existing) {
         if (part.expectedSha256) {
           if (existing.sha256 === part.expectedSha256) {
-            resolved = { ...existing, source: "cache" }
+            resolved = {
+              ...existing,
+              resolvedUrl: cachedRecord?.resolvedUrl || part.url,
+              etag: cachedRecord?.etag ?? null,
+              lastModified: cachedRecord?.lastModified ?? null,
+              source: "cache",
+            }
           }
         } else if (skipDownload) {
-          resolved = { ...existing, source: "cache" }
-        } else if (
-          cachedRecord
-          && cachedRecord.upstreamUrl === part.url
-          && cachedRecord.sha256 === existing.sha256
-          && cachedRecord.size === existing.size
-        ) {
-          resolved = { ...existing, etag: cachedRecord.etag ?? null, lastModified: cachedRecord.lastModified ?? null, source: "cache" }
+          resolved = {
+            ...existing,
+            resolvedUrl: cachedRecord?.resolvedUrl || part.url,
+            source: "cache",
+          }
+        } else if (isCacheRecordMatchingPart(cachedRecord, existing, part)) {
+          resolved = {
+            ...existing,
+            resolvedUrl: cachedRecord.resolvedUrl || cachedRecord.upstreamUrl || part.url,
+            etag: cachedRecord.etag ?? null,
+            lastModified: cachedRecord.lastModified ?? null,
+            source: "cache",
+          }
         }
       }
 
@@ -231,35 +311,51 @@ export async function syncFirmwareCatalog({
         logger.log?.(`[firmware] 复用本地缓存: ${relativeKey} (${resolved.size} B)`)
       } else if (skipDownload) {
         available = false
+        unavailableReason ||= "离线模式跳过下载，本地尚未缓存该固件文件"
         stats.skippedMissing += 1
         logger.log?.(`[firmware] 离线跳过（本地不存在）: ${relativeKey}`)
       } else {
         if (typeof fetchImpl !== "function") {
-          throw new Error("当前 Node 环境不支持 fetch，无法下载固件")
+          const message = "当前 Node 环境不支持 fetch，无法下载固件"
+          if (strict) throw new Error(message)
+          available = false
+          unavailableReason ||= message
+          stats.failed += 1
+        } else {
+          try {
+            const downloaded = await downloadFromMirrors(part, {
+              firmwareId: firmware.id,
+              fetchImpl,
+              timeoutMs,
+              logger,
+            })
+            const tempPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
+            await writeFile(tempPath, downloaded.buffer)
+            await rename(tempPath, targetPath)
+            resolved = {
+              size: downloaded.buffer.byteLength,
+              sha256: downloaded.sha256,
+              resolvedUrl: downloaded.resolvedUrl,
+              etag: downloaded.etag,
+              lastModified: downloaded.lastModified,
+              source: "download",
+            }
+            stats.downloaded += 1
+            logger.log?.(`[firmware] 已保存: ${relativeKey} (${resolved.size} B, sha256=${resolved.sha256.slice(0, 12)}…)`)
+          } catch (error) {
+            if (strict) throw error
+            available = false
+            unavailableReason ||= `构建时拉取失败，已自动禁用：${error.message}`
+            stats.failed += 1
+            logger.warn?.(`[firmware] 警告：${firmware.id}/${part.fileName} 拉取失败，已禁用该镜像（不阻塞部署）：${error.message}`)
+          }
         }
-        logger.log?.(`[firmware] 正在下载: ${part.url}`)
-        const downloaded = await downloadBinary(part.url, fetchImpl)
-        const actualSha256 = sha256Buffer(downloaded.buffer)
-        if (part.expectedSha256 && actualSha256 !== part.expectedSha256) {
-          throw new Error(`固件 SHA-256 校验失败 (${firmware.id}/${part.fileName}): 期望 ${part.expectedSha256}，实际 ${actualSha256}`)
-        }
-        const tempPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
-        await writeFile(tempPath, downloaded.buffer)
-        await rename(tempPath, targetPath)
-        resolved = {
-          size: downloaded.buffer.byteLength,
-          sha256: actualSha256,
-          etag: downloaded.etag,
-          lastModified: downloaded.lastModified,
-          source: "download",
-        }
-        stats.downloaded += 1
-        logger.log?.(`[firmware] 已保存: ${relativeKey} (${resolved.size} B, sha256=${resolved.sha256.slice(0, 12)}…)`)
       }
 
       if (resolved) {
         nextCache[relativeKey] = {
-          upstreamUrl: part.url,
+          upstreamUrl: part.upstreamUrl,
+          resolvedUrl: resolved.resolvedUrl || part.url,
           size: resolved.size,
           sha256: resolved.sha256,
           etag: resolved.etag ?? null,
@@ -274,7 +370,7 @@ export async function syncFirmwareCatalog({
         offsetNumber: part.offsetNumber,
         fileName: part.fileName,
         path: publicPath,
-        upstreamUrl: part.url,
+        upstreamUrl: part.upstreamUrl,
         size: resolved ? resolved.size : 0,
         sha256: resolved ? resolved.sha256 : (part.expectedSha256 || ""),
         available: Boolean(resolved),
@@ -287,6 +383,7 @@ export async function syncFirmwareCatalog({
       name: firmware.name,
       version: firmware.version,
       chipFamily: firmware.chipFamily,
+      available,
       builds: [
         {
           chipFamily: firmware.chipFamily,
@@ -315,7 +412,8 @@ export async function syncFirmwareCatalog({
       flashOptions: firmware.flashOptions,
       manifestPath,
       available,
-      totalSize: catalogParts.reduce((total, item) => total + item.size, 0),
+      ...(unavailableReason ? { unavailableReason } : {}),
+      totalSize: available ? catalogParts.reduce((total, item) => total + item.size, 0) : 0,
       parts: catalogParts,
     })
   }
@@ -355,6 +453,9 @@ async function runCli() {
 
   const skipDownload = args.has("--skip-download") || isTruthyEnv(process.env.SKIP_FIRMWARE_SYNC)
   const force = args.has("--force")
+  const strict = args.has("--strict") || isTruthyEnv(process.env.STRICT_FIRMWARE_SYNC)
+  const parsedTimeout = Number(process.env.FIRMWARE_SYNC_TIMEOUT_MS)
+  const timeoutMs = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : DEFAULT_TIMEOUT_MS
 
   const { stats } = await syncFirmwareCatalog({
     sourcePath,
@@ -362,10 +463,13 @@ async function runCli() {
     cacheMetaPath,
     skipDownload,
     force,
+    strict,
+    timeoutMs,
   })
   console.log(
     `[firmware] 同步完成：新下载 ${stats.downloaded} 个，命中缓存 ${stats.cached} 个`
-    + (stats.skippedMissing ? `，离线跳过 ${stats.skippedMissing} 个` : ""),
+    + (stats.skippedMissing ? `，离线跳过 ${stats.skippedMissing} 个` : "")
+    + (stats.failed ? `，拉取失败已禁用 ${stats.failed} 个分区` : ""),
   )
 }
 

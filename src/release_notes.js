@@ -1,5 +1,22 @@
 export const releaseNotes = [
   {
+    version: "0.6.1",
+    date: "2026-12-03",
+    title: "WLED 预制镜像与多源容错同步",
+    summary: "新增 ESP32-C3 与 ESP32-S3 的 WLED 预制固件，并支持多 CDN 下载回退与单镜像拉取失败自动禁用。",
+    sections: [
+      {
+        title: "预制固件与构建容错",
+        items: [
+          "为 ESP32-C3 与 ESP32-S3（4MB QSPI / 8MB OPI PSRAM）新增 WLED v16.0.1 四分区完整预制镜像，并新增 WLED 分类筛选。",
+          "固件同步脚本支持多 CDN 镜像源按顺序回退下载，单源超时或异常时自动尝试备用源。",
+          "单个预制镜像全部源下载失败时不再阻塞构建与部署，自动标记为已禁用并在页面给出明确提示。",
+          "补充 .dockerignore 规则，排除本地固件缓存与环境文件进入 Docker 构建上下文。",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.6.0",
     date: "2026-12-03",
     title: "预制固件烧录与自动浅深色主题",

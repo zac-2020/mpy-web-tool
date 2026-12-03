@@ -179,7 +179,85 @@ test("syncFirmwareCatalog 离线跳过模式不发请求并标记缺失固件不
   }
 })
 
-test("syncFirmwareCatalog 在期望 sha256 不匹配时拒绝保存", async () => {
+test("syncFirmwareCatalog 支持多 URL 依次回退，并在全部失败时禁用该镜像而不阻塞其他固件", async () => {
+  const workDir = await mkdtemp(path.join(os.tmpdir(), "mpy-sync-fallback-"))
+  try {
+    const okPayload = Buffer.from([0xe9, 0x01, 0x02, 0x03, 0x04])
+    const sourcePath = path.join(workDir, "sources.json")
+    const outputDir = path.join(workDir, "public", "firmware")
+    const cacheMetaPath = path.join(workDir, ".cache", "firmware-sync.json")
+
+    await writeFile(sourcePath, JSON.stringify({
+      chips: [{ id: "esp32c3", name: "ESP32-C3", defaultAddress: "0x0" }],
+      firmwares: [
+        {
+          id: "fallback-ok",
+          chip: "esp32c3",
+          name: "Fallback OK",
+          version: "v1.0.0",
+          urls: [
+            "https://cdn-down.example.com/fw.bin",
+            "https://cdn-ok.example.com/fw.bin",
+          ],
+        },
+        {
+          id: "all-failed",
+          chip: "esp32c3",
+          name: "All Failed",
+          version: "v1.0.0",
+          urls: [
+            "https://cdn-down-1.example.com/bad.bin",
+            "https://cdn-down-2.example.com/bad.bin",
+          ],
+        },
+      ],
+    }))
+
+    const attempted = []
+    const result = await syncFirmwareCatalog({
+      sourcePath,
+      outputDir,
+      cacheMetaPath,
+      fetchImpl: async (url) => {
+        attempted.push(url)
+        if (url === "https://cdn-ok.example.com/fw.bin") {
+          return {
+            ok: true,
+            status: 200,
+            statusText: "OK",
+            headers: new Headers(),
+            async arrayBuffer() {
+              return okPayload.buffer.slice(okPayload.byteOffset, okPayload.byteOffset + okPayload.byteLength)
+            },
+          }
+        }
+        return { ok: false, status: 502, statusText: "Bad Gateway", headers: new Headers() }
+      },
+      logger: { log() {}, warn() {} },
+    })
+
+    assert.deepEqual(attempted, [
+      "https://cdn-down.example.com/fw.bin",
+      "https://cdn-ok.example.com/fw.bin",
+      "https://cdn-down-1.example.com/bad.bin",
+      "https://cdn-down-2.example.com/bad.bin",
+    ])
+    assert.equal(result.stats.downloaded, 1)
+    assert.equal(result.stats.failed, 1)
+
+    const okItem = result.catalog.firmwares.find((item) => item.id === "fallback-ok")
+    const failedItem = result.catalog.firmwares.find((item) => item.id === "all-failed")
+    assert.equal(okItem.available, true)
+    assert.equal(okItem.totalSize, okPayload.length)
+    assert.equal(failedItem.available, false)
+    assert.equal(failedItem.totalSize, 0)
+    assert.match(failedItem.unavailableReason, /拉取失败/)
+  } finally {
+    await rm(workDir, { recursive: true, force: true })
+  }
+})
+
+test("syncFirmwareCatalog 严格模式在期望 sha256 不匹配时拒绝保存", async () => {
   const workDir = await mkdtemp(path.join(os.tmpdir(), "mpy-sync-hash-"))
   try {
     const sourcePath = path.join(workDir, "sources.json")
@@ -205,6 +283,7 @@ test("syncFirmwareCatalog 在期望 sha256 不匹配时拒绝保存", async () =
         sourcePath,
         outputDir,
         cacheMetaPath,
+        strict: true,
         fetchImpl: async () => ({
           ok: true,
           status: 200,
@@ -214,9 +293,9 @@ test("syncFirmwareCatalog 在期望 sha256 不匹配时拒绝保存", async () =
             return new Uint8Array([1, 2, 3, 4]).buffer
           },
         }),
-        logger: { log() {} },
+        logger: { log() {}, warn() {} },
       }),
-      /SHA-256 校验失败/,
+      /所有下载地址均失败/,
     )
   } finally {
     await rm(workDir, { recursive: true, force: true })

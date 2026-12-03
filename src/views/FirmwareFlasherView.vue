@@ -147,6 +147,7 @@ const deviceInfoRows = computed(() => {
 })
 
 function categoryLabel(category) {
+  if (category === "wled") return "WLED"
   if (category === "custom") return "自研固件"
   if (category === "project") return "项目固件"
   return "官方固件"
@@ -715,7 +716,7 @@ onBeforeUnmount(() => {
                     <div class="preset-item-meta">
                       <span>偏移 {{ item.parts.map((part) => part.offset).join(" / ") }}</span>
                       <span v-if="item.available">{{ formatBytes(item.totalSize) }}</span>
-                      <el-text v-else type="warning" size="small">未同步本地文件</el-text>
+                      <el-text v-else type="danger" size="small">已禁用（未就绪）</el-text>
                       <span v-if="item.releaseDate">{{ item.releaseDate }}</span>
                     </div>
                   </button>
@@ -744,7 +745,7 @@ onBeforeUnmount(() => {
 
                   <el-alert
                     v-if="!selectedPreset.available"
-                    title="当前构建未包含该固件的本地静态文件，请执行 npm run sync:firmware 后重试，或通过下方上游链接手动下载。"
+                    :title="selectedPreset.unavailableReason || '当前构建未包含该固件的本地静态文件，该镜像已禁用；可重新同步或通过下方上游链接手动下载。'"
                     type="warning"
                     show-icon
                     :closable="false"
@@ -776,14 +777,14 @@ onBeforeUnmount(() => {
 
                   <div class="preset-source-links">
                     <el-link
-                      v-if="selectedPreset.parts[0]?.upstreamUrl"
+                      v-if="selectedPreset.parts.at(-1)?.upstreamUrl"
                       class="official-firmware-link"
                       type="primary"
-                      :href="selectedPreset.parts[0].upstreamUrl"
+                      :href="selectedPreset.parts.at(-1).upstreamUrl"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      上游固件地址：{{ selectedPreset.parts[0].upstreamUrl }}
+                      上游固件地址：{{ selectedPreset.parts.at(-1).upstreamUrl }}
                     </el-link>
                     <el-text v-if="catalogGeneratedAt" type="info" size="small">
                       目录生成时间：{{ catalogGeneratedAt.slice(0, 19).replace('T', ' ') }} UTC

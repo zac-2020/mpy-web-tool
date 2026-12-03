@@ -64,6 +64,61 @@
       }
     },
     {
+      "id": "esp32c3-wled-v16.0.1",
+      "chip": "esp32c3",
+      "name": "WLED 开源灯控固件",
+      "version": "v16.0.1",
+      "category": "wled",
+      "recommended": false,
+      "releaseDate": "2026-07-07",
+      "description": "适用于 4MB 及以上 Flash 的 ESP32-C3 开发板，包含官方引导、分区表与 WLED 主程序。",
+      "flashOptions": {
+        "eraseAll": true,
+        "flashSize": "detect"
+      },
+      "parts": [
+        {
+          "offset": "0x0",
+          "fileName": "bootloader_c3_8m.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-c3/bootloader_c3_8m.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-c3/bootloader_c3_8m.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-c3/bootloader_c3_8m.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-c3/bootloader_c3_8m.bin"
+          ]
+        },
+        {
+          "offset": "0x8000",
+          "fileName": "partitions_c3_4m.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_c3_4m.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_c3_4m.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_c3_4m.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_c3_4m.bin"
+          ]
+        },
+        {
+          "offset": "0xe000",
+          "fileName": "boot_app0.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin"
+          ]
+        },
+        {
+          "offset": "0x10000",
+          "fileName": "WLED_16.0.1_ESP32-C3.bin",
+          "urls": [
+            "https://ghfast.top/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-C3.bin",
+            "https://gh-proxy.com/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-C3.bin",
+            "https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-C3.bin"
+          ]
+        }
+      ]
+    },
+    {
       "id": "esp32s3-mpy-v1.28.0",
       "chip": "esp32s3",
       "name": "MicroPython 官方通用版",
@@ -107,6 +162,116 @@
       "flashOptions": {
         "eraseAll": true
       }
+    },
+    {
+      "id": "esp32s3-wled-v16.0.1-4m",
+      "chip": "esp32s3",
+      "name": "WLED 开源灯控固件（4MB QSPI）",
+      "version": "v16.0.1",
+      "category": "wled",
+      "recommended": false,
+      "releaseDate": "2026-07-07",
+      "description": "适用于 4MB Flash、无 PSRAM 或四线（QSPI）PSRAM 的 ESP32-S3 开发板。",
+      "flashOptions": {
+        "eraseAll": true,
+        "flashSize": "detect"
+      },
+      "parts": [
+        {
+          "offset": "0x0",
+          "fileName": "bootloader_s3.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin"
+          ]
+        },
+        {
+          "offset": "0x8000",
+          "fileName": "partitions_s3_4m.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_s3_4m.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_s3_4m.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_s3_4m.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_s3_4m.bin"
+          ]
+        },
+        {
+          "offset": "0xe000",
+          "fileName": "boot_app0.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin"
+          ]
+        },
+        {
+          "offset": "0x10000",
+          "fileName": "WLED_16.0.1_ESP32-S3_4M_qspi.bin",
+          "urls": [
+            "https://ghfast.top/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_4M_qspi.bin",
+            "https://gh-proxy.com/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_4M_qspi.bin",
+            "https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_4M_qspi.bin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "esp32s3-wled-v16.0.1-8m-opi",
+      "chip": "esp32s3",
+      "name": "WLED 开源灯控固件（8MB OPI PSRAM）",
+      "version": "v16.0.1",
+      "category": "wled",
+      "recommended": false,
+      "releaseDate": "2026-07-07",
+      "description": "适用于 8MB 及以上 Flash 且搭载八线（OPI）PSRAM 的 ESP32-S3 模组（如 N8R8 / N16R8）。",
+      "flashOptions": {
+        "eraseAll": true,
+        "flashSize": "detect"
+      },
+      "parts": [
+        {
+          "offset": "0x0",
+          "fileName": "bootloader_s3.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/bootloaders/esp32-s3/bootloader_s3.bin"
+          ]
+        },
+        {
+          "offset": "0x8000",
+          "fileName": "partitions_s3_8m.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_s3_8m.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/partitions/partitions_s3_8m.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_s3_8m.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/partitions/partitions_s3_8m.bin"
+          ]
+        },
+        {
+          "offset": "0xe000",
+          "fileName": "boot_app0.bin",
+          "urls": [
+            "https://cdn.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://fastly.jsdelivr.net/gh/wled/WLED-WebInstaller@master/bin/boot/boot_app0.bin",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin",
+            "https://raw.githubusercontent.com/wled/WLED-WebInstaller/master/bin/boot/boot_app0.bin"
+          ]
+        },
+        {
+          "offset": "0x10000",
+          "fileName": "WLED_16.0.1_ESP32-S3_8MB_opi.bin",
+          "urls": [
+            "https://ghfast.top/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_8MB_opi.bin",
+            "https://gh-proxy.com/https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_8MB_opi.bin",
+            "https://github.com/wled/WLED/releases/download/v16.0.1/WLED_16.0.1_ESP32-S3_8MB_opi.bin"
+          ]
+        }
+      ]
     },
     {
       "id": "esp32-mpy-v1.28.0",
