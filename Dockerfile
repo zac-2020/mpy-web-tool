@@ -5,9 +5,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+COPY firmware/sources.json ./firmware/sources.json
+COPY scripts/sync_firmware.mjs ./scripts/sync_firmware.mjs
+ARG SKIP_FIRMWARE_SYNC=0
+RUN SKIP_FIRMWARE_SYNC=${SKIP_FIRMWARE_SYNC} node scripts/sync_firmware.mjs
+
 COPY index.html vite.config.js ./
 COPY src ./src
-RUN npm run build
+RUN npm run build:web
 
 FROM nginx:1.29-alpine
 

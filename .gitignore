@@ -3,6 +3,8 @@ node_modules/
 dist/
 coverage/
 .vite/
+.cache/
+public/firmware/
 
 # Local environment files; keep committed examples
 .env
