@@ -107,7 +107,7 @@ test("syncFirmwareCatalog 下载镜像、生成同源 catalog 并支持本地缓
     const catalog = JSON.parse(await readFile(path.join(outputDir, "catalog.json"), "utf8"))
     assert.equal(catalog.firmwares[0].available, true)
     assert.equal(catalog.firmwares[0].totalSize, payloadA.length + payloadB.length)
-    assert.equal(catalog.firmwares[0].parts[0].path, "/firmware/images/esp32c3/c3-demo/boot.bin")
+    assert.equal(catalog.firmwares[0].parts[0].path, "/static/firmware/images/esp32c3/c3-demo/boot.bin")
     assert.equal(catalog.firmwares[0].parts[0].sha256, shaA)
     assert.equal(catalog.firmwares[0].manifestPath, undefined)
 

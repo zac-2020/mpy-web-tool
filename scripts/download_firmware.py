@@ -4,7 +4,7 @@
 用法示例：
   python3 scripts/download_firmware.py
   python3 scripts/download_firmware.py --force
-  python3 scripts/download_firmware.py --output public/firmware/images --timeout 30
+  python3 scripts/download_firmware.py --output public/static/firmware/images --timeout 30
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_SOURCES = ROOT_DIR / "firmware" / "sources.json"
-DEFAULT_OUTPUT = ROOT_DIR / "public" / "firmware" / "images"
+DEFAULT_OUTPUT = ROOT_DIR / "public" / "static" / "firmware" / "images"
 USER_AGENT = "mpy-web-tool-firmware-downloader/1.0"
 
 

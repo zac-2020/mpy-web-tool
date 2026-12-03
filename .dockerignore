@@ -6,7 +6,7 @@
 node_modules
 coverage
 dist
-public/firmware/catalog.json
+public/static/firmware/catalog.json
 tmp
 *.log
 .env

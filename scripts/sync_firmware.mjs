@@ -256,7 +256,7 @@ async function downloadFromMirrors(part, { firmwareId, fetchImpl, timeoutMs, log
 }
 
 function buildPublicPath(publicBasePath, ...segments) {
-  const normalizedBase = `/${String(publicBasePath || "/firmware").replace(/^\/+|\/+$/g, "")}`
+  const normalizedBase = `/${String(publicBasePath || "/static/firmware").replace(/^\/+|\/+$/g, "")}`
   return `${normalizedBase}/${segments.map((segment) => encodeURIComponent(segment)).join("/")}`
 }
 
@@ -271,7 +271,7 @@ export async function syncFirmwareCatalog({
   sourcePath,
   outputDir,
   cacheMetaPath = path.join(path.dirname(outputDir), ".firmware-cache-meta.json"),
-  publicBasePath = "/firmware",
+  publicBasePath = "/static/firmware",
   skipDownload = false,
   force = false,
   strict = false,
@@ -444,7 +444,7 @@ async function runCli() {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url))
   const rootDir = path.resolve(scriptDir, "..")
   const sourcePath = path.join(rootDir, "firmware", "sources.json")
-  const outputDir = path.join(rootDir, "public", "firmware")
+  const outputDir = path.join(rootDir, "public", "static", "firmware")
   const cacheMetaPath = path.join(rootDir, ".cache", "firmware-sync.json")
 
   const skipDownload = args.has("--skip-download") || isTruthyEnv(process.env.SKIP_FIRMWARE_SYNC)

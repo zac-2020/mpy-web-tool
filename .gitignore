@@ -4,7 +4,7 @@ dist/
 coverage/
 .vite/
 .cache/
-public/firmware/catalog.json
+public/static/firmware/catalog.json
 
 # Local environment files; keep committed examples
 .env

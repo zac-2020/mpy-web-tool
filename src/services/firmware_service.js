@@ -203,7 +203,7 @@ export function createMultiFileProgressTracker(images) {
   }
 }
 
-export async function loadFirmwareCatalog({ url = "/firmware/catalog.json", fetchImpl = globalThis.fetch } = {}) {
+export async function loadFirmwareCatalog({ url = "/static/firmware/catalog.json", fetchImpl = globalThis.fetch } = {}) {
   const response = await fetchImpl(url, { cache: "no-cache" })
   if (!response.ok) {
     throw new Error(`加载预制固件目录失败 (${response.status})`)

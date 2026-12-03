@@ -106,7 +106,7 @@ test("downloadPresetImages 支持同源下载、流式进度与 SHA-256 校验",
       {
         fileName: "demo.bin",
         offset: "0x0",
-        path: "/firmware/images/esp32c3/demo/demo.bin",
+        path: "/static/firmware/images/esp32c3/demo/demo.bin",
         size: data.length,
         sha256: hash,
       },

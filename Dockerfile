@@ -7,7 +7,7 @@ RUN npm ci
 
 COPY firmware/sources.json ./firmware/sources.json
 COPY scripts/sync_firmware.mjs ./scripts/sync_firmware.mjs
-COPY public/firmware/images ./public/firmware/images
+COPY public/static/firmware/images ./public/static/firmware/images
 ARG SKIP_FIRMWARE_SYNC=0
 RUN SKIP_FIRMWARE_SYNC=${SKIP_FIRMWARE_SYNC} node scripts/sync_firmware.mjs
 
